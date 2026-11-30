@@ -36,7 +36,7 @@ export function UsersPanel({ api, unit, onDirty, onBusy }: { api: SettingsApi; u
     const acessos_periodo = selectedUnits.map(unidade_id => ({
       unidade_id, fechar: fields.has(`fechar-${unidade_id}`), reabrir: fields.has(`reabrir-${unidade_id}`),
     }));
-    const result=validateAdminUserCreation({login:fields.get('login'),nome:fields.get('nome'),email:fields.get('email'),perfil:fields.get('perfil'),unidades:fields.getAll('unidades'),status:'ATIVO',revisao:null,motivo:fields.get('motivo'),acessos_periodo});
+    const result=validateAdminUserCreation({login:fields.get('login'),nome:fields.get('nome'),email:fields.get('email'),perfil:fields.get('perfil'),unidades:fields.getAll('unidades'),status:'ATIVO',revisao:null,motivo:'Cadastro iniciado no Configurador',acessos_periodo});
     if(!result.ok){setError(result.message);if(result.field!=='formulario')form.current?.querySelector<HTMLElement>(`[name="${result.field}"]`)?.focus();return;}
     setSaving(true);setError('');setNotice('');
     try {const created=await api.createUser(result.value);setAccess(created.acesso??'');setNotice(created.criado?'Usuário incluído. Entregue o link para a pessoa definir a senha.':'Este cadastro já foi concluído. Nenhuma conta ou senha foi recriada.');setCreating(false);onDirty(!!created.acesso);setRetry(v=>v+1);}
@@ -70,7 +70,6 @@ export function UsersPanel({ api, unit, onDirty, onBusy }: { api: SettingsApi; u
               {selectedProfile==='GESTOR_CENTRAL' && <label><input type="checkbox" name={`reabrir-${u.id}`}/>Reabrir mês de estoque em {u.nome}</label>}
             </div>)}
           </fieldset>}
-          <label className="field">Motivo do cadastro *<textarea name="motivo" required minLength={3} maxLength={500}/></label>
           <div className="actions"><button className="primary" type="submit">{saving?'Incluindo usuário…':'Incluir usuário'}</button><button type="button" onClick={()=>{if(!window.confirm('Cancelar este cadastro? Os campos preenchidos serão descartados.'))return;setCreating(false);onDirty(false);setError('');}}>Cancelar</button></div>
         </fieldset></form>}
       <form className="card user-search" onSubmit={event=>{event.preventDefault();setOffset(0);setQuery(search);}}><label className="field">Pesquisar usuários<input value={search} onChange={e=>setSearch(e.target.value)} maxLength={200} disabled={creating||(!!editing||!!situation)||saving}/></label><button disabled={loading||creating||(!!editing||!!situation)||saving}>Pesquisar</button></form>

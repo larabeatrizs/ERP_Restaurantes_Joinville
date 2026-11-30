@@ -39,7 +39,7 @@ try{
   proof.phase='create';await page.getByRole('button',{name:'Novo usuário',exact:true}).click();await page.getByLabel('Nome de login *',{exact:true}).fill(state.operator.login);await page.getByLabel('Nome de identificação *',{exact:true}).fill(state.operator.nome);await page.getByLabel('Email *',{exact:true}).fill(state.operator.email);
   await page.getByLabel('Perfil *',{exact:true}).selectOption('ESTOQUISTA');const checks=page.locator('input[name="unidades"]');
   for(const box of await checks.all())await box.setChecked((await box.getAttribute('value'))===String(stock.units.B));
-  await page.getByLabel('Motivo do cadastro *',{exact:true}).fill('Ensaio sintético ADM-003');await page.getByRole('button',{name:'Incluir usuário',exact:true}).click();await expect(page.getByRole('heading',{name:'Primeiro acesso',exact:true})).toBeVisible();firstLink=await page.getByLabel('Link de primeiro acesso',{exact:true}).inputValue();
+  await expect(page.getByLabel('Motivo do cadastro')).toHaveCount(0);await page.getByRole('button',{name:'Incluir usuário',exact:true}).click();await expect(page.getByRole('heading',{name:'Primeiro acesso',exact:true})).toBeVisible();firstLink=await page.getByLabel('Link de primeiro acesso',{exact:true}).inputValue();
  }else{
   assert.equal(initial.usuarios.length,1);assert.equal(initial.usuarios[0].primeiro_acesso,true,'Already activated fixture requires separate review, not automatic reset.');
  }
