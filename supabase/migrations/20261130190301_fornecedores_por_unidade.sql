@@ -34,8 +34,11 @@ alter table erp.fornecedor
 
 -- Preserve a unicidade da NF entre unidades mesmo com dois cadastros do fornecedor.
 alter table erp.entrada add column fornecedor_documento_nf text;
+-- A tabela fica bloqueada pelo ALTER TABLE durante o preenchimento da nova coluna.
+alter table erp.entrada disable trigger entrada_imutavel;
 update erp.entrada e set fornecedor_documento_nf = f.cnpj_cpf
 from erp.fornecedor f where f.id = e.fornecedor_id;
+alter table erp.entrada enable trigger entrada_imutavel;
 alter table erp.entrada
   alter column fornecedor_documento_nf set not null,
   add unique (fornecedor_documento_nf, numero_nf_normalizado),
