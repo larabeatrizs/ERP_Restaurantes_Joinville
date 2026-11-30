@@ -19,7 +19,7 @@ export function HomePanel({ api, unit, name, onNavigate }: { api: StockApi; unit
   }, [api, unit, retry]);
   const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'America/Sao_Paulo' }).format(new Date());
   return <section aria-label="Resumo da unidade"><div className="card home-welcome"><p className="eyebrow">{date}</p><h2>Olá{name ? `, ${name}` : ''}.</h2><p>Acompanhe o estoque da unidade selecionada.</p><button className="primary" onClick={() => onNavigate('recebimentos')}>Consultar recebimentos</button></div>
-    <details className="card" onToggle={event => setAlertsOpen(event.currentTarget.open)}>
+    <details className="card home-alerts" onToggle={event => setAlertsOpen(event.currentTarget.open)}>
       <summary>Alertas de estoque</summary>
       {alertsOpen && <StockAlertsPanel api={api} unit={unit} />}
     </details>
