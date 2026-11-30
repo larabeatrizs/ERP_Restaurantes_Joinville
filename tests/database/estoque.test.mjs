@@ -663,6 +663,12 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   )).rows[0].resultado;
   await become(1);
   await sqlRejects(`select erp.cardapio_pratos(1,${first.id},'${JSON.stringify(link)}')`, 'PT403');
+  await db.exec("reset role; insert into erp.perfil(codigo) values('ADMIN') on conflict do nothing");
+  await db.query("update erp.usuario set perfil_id=(select id from erp.perfil where codigo='ADMIN') where id=$1", [uid(3)]);
+  await become(3);
+  assert.deepEqual(await links(target), { revisao: '1', pratos: [] });
+  await sqlRejects(`select erp.cardapio_pratos(2,${first.id},'${JSON.stringify(target)}')`, 'PT404');
+  await sqlRejects('select * from erp.cardapio_prato', '42501');
   await become(7);
   await sqlRejects('select * from erp.cardapio_prato', '42501');
   assert.deepEqual(await links(target), { revisao: '1', pratos: [] });
@@ -686,6 +692,7 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   await become(7);
   const inactive = { ...link, revisao: '2', prato_versao_id: later };
   await sqlRejects(`select erp.cardapio_pratos(1,${first.id},'${JSON.stringify(inactive)}')`, 'PT422');
+  await become(3);
   assert.deepEqual(await links({ ...target, acao: 'remover', revisao: '2', ordem: 1 }), { revisao: '3', pratos: [] });
   await db.exec('reset role');
   assert.deepEqual((await db.query("select acao from erp.auditoria_estoque where acao in ('cardapio_adicionar_prato','cardapio_remover_prato') order by id")).rows,
