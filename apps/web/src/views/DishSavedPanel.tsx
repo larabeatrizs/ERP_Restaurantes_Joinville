@@ -6,12 +6,12 @@ import type { StockApi } from '../services/stock-api.ts';
 import { DishRecipeRead } from './DishRecipeRead.tsx';
 import { Skeleton } from './Skeleton.tsx';
 
-export function DishSavedPanel({ api, unit }: { api: StockApi; unit: string }) {
+export function DishSavedPanel({ api, unit, onVersion }: { api: StockApi; unit: string; onVersion: (recipe: DishRecipe) => void }) {
   const [query, setQuery] = useState('');
   const [type, setType] = useState<DishType | ''>('');
   const [applied, setApplied] = useState<DishSearchQuery>({ q: '' });
   const [cursors, setCursors] = useState<string[]>([]);
-  const [selected, setSelected] = useState<{ id: string; numero: number }>();
+  const [selected, setSelected] = useState<{ id: string; numero: number; latest: number }>();
   const [page, setPage] = useState<DishSearchPage>();
   const [detail, setDetail] = useState<DishRecipe>();
   const [loading, setLoading] = useState(true);
@@ -34,7 +34,15 @@ export function DishSavedPanel({ api, unit }: { api: StockApi; unit: string }) {
   function refresh() { setLoading(true); setError(''); }
   function back() { refresh(); setSelected(undefined); setDetail(undefined); }
 
-  if (detail && !loading && !error) return <DishRecipeRead recipe={detail} action="Voltar à busca" onAction={back} />;
+  if (selected && detail && !loading && !error) return <DishRecipeRead recipe={detail} action="Voltar à busca" onAction={back} actions={<>
+    {detail.numero > 1 && <button type="button" onClick={() => {
+      refresh(); setSelected({ ...selected, numero: detail.numero - 1 });
+    }}>Versão anterior</button>}
+    {detail.numero < selected.latest ? <button type="button" onClick={() => {
+      refresh(); setSelected({ ...selected, numero: selected.latest });
+    }}>Voltar à versão mais recente da busca</button> :
+      detail.status === 'ATIVO' && <button type="button" onClick={() => onVersion(detail)}>Criar nova versão</button>}
+  </>} />;
   return <section className="card" aria-label="Fichas salvas">
     {selected ? <button type="button" onClick={back}>Voltar à busca</button> :
       <form className="filters" onSubmit={event => {
@@ -59,7 +67,7 @@ export function DishSavedPanel({ api, unit }: { api: StockApi; unit: string }) {
         <table><thead><tr><th>Prato</th><th>Tipo</th><th>Situação</th><th>Versão</th><th>Ações</th></tr></thead>
           <tbody>{page.pratos.map(row => <tr key={row.id}>
             <td>{row.descricao}</td><td>{dishTypes[row.tipo_prato]}</td><td>{row.status === 'ATIVO' ? 'Ativo' : 'Inativo'}</td><td>{row.numero}</td>
-            <td><button type="button" onClick={() => { refresh(); setSelected({ id: row.id, numero: row.numero }); }}>
+            <td><button type="button" onClick={() => { refresh(); setSelected({ id: row.id, numero: row.numero, latest: row.numero }); }}>
               Abrir ficha de {row.descricao}
             </button></td>
           </tr>)}</tbody></table>

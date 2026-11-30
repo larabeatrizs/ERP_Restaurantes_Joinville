@@ -21,9 +21,10 @@ async function setup(page,options={}){
  await page.goto('/');await page.getByLabel('Nome de usuário',{exact:true}).fill('teste');await page.getByLabel('Senha',{exact:true}).fill('senha-ficticia');await page.getByRole('button',{name:'Entrar',exact:true}).click();await page.getByLabel('Unidade de acesso',{exact:true}).selectOption(a);await page.getByRole('button',{name:'Acessar unidade',exact:true}).click();await page.getByRole('navigation',{name:'Principal'}).getByRole('link',{name:'Calendário e refeições',exact:true}).click();return state;
 }
 async function reviewSave(page,reason='Funcionamento sintético aprovado'){await page.getByRole('button',{name:'Revisar calendário',exact:true}).click();const d=page.getByRole('dialog');await d.getByLabel('Motivo da alteração *',{exact:true}).fill(reason);await d.getByRole('button',{name:'Salvar calendário',exact:true}).click();}
-test('RF-005 busca insumo, cadastra ficha e reusa o envio após resposta incerta', async ({ page }) => {
+test('RF-005 cadastra e versiona fichas com reenvio, histórico e proteção contra edição desatualizada', async ({ page }) => {
   await setup(page);
   const writes = [];
+  const versions = [];
   const ingredient = '9007199254741003';
   const recipe = {
     id: '91', versao_id: '92', numero: 1, descricao: 'Estrogonofe', tipo_prato: 'PROTEINA', status: 'ATIVO',
@@ -32,6 +33,8 @@ test('RF-005 busca insumo, cadastra ficha e reusa o envio após resposta incerta
       quantidade_porcao: '0.1', fator_correcao: '1.25', custo_indireto: false, observacao: null }],
   };
   const searches = [];
+  let latest = recipe;
+  let ingredientUnit = 'KG';
   await page.route('**/pratos**', route => {
     const req = route.request();
     const url = new URL(req.url());
@@ -40,16 +43,26 @@ test('RF-005 busca insumo, cadastra ficha e reusa o envio após resposta incerta
         searches.push([...url.searchParams]);
         return route.fulfill({ json: { pratos: [{
           id: recipe.id, descricao: recipe.descricao, tipo_prato: recipe.tipo_prato, status: recipe.status,
-          numero: recipe.numero, rendimento_porcoes: recipe.rendimento_porcoes,
+          numero: latest.numero, rendimento_porcoes: latest.rendimento_porcoes,
         }], proximo: null } });
       }
       if (url.pathname.endsWith('/pratos/91')) {
-        expect(url.searchParams.get('numero')).toBe('1');
-        return route.fulfill({ json: recipe });
+        const numero = url.searchParams.get('numero');
+        return route.fulfill({ json: numero === '1' ? recipe : latest });
       }
       expect(url.searchParams.get('q')).toBe('frango');
       return route.fulfill({ json: { insumos: [{ id: ingredient, descricao: 'Peito de frango', complemento: '',
-        unidade: 'KG', fator_correcao: '1.250000', custo_indireto: false }] } });
+        unidade: ingredientUnit, fator_correcao: '1.250000', custo_indireto: false }] } });
+    }
+    if (url.pathname.endsWith('/pratos/91/versoes')) {
+      const input = req.postDataJSON();
+      versions.push(input);
+      if (versions.length === 1) return route.fulfill({ status: 503, json: {} });
+      if (versions.length === 3) return route.fulfill({ status: 412, json: {} });
+      latest = { ...recipe, versao_id: '93', numero: 2, itens: [
+        { ...recipe.itens[0], quantidade_receita: '12', quantidade_porcao: '0.12' },
+      ] };
+      return route.fulfill({ status: 201, json: latest });
     }
     writes.push(req.postDataJSON());
     if (writes.length === 1) return route.fulfill({ status: 503, json: {} });
@@ -77,6 +90,36 @@ test('RF-005 busca insumo, cadastra ficha e reusa o envio após resposta incerta
   await page.getByRole('button', { name: 'Abrir ficha de Estrogonofe' }).click();
   await expect(page.getByRole('region', { name: 'Insumos da ficha' })).toContainText('0,1 KG');
   expect(searches.at(-1)).toEqual([['q', 'frango'], ['tipo', 'PROTEINA']]);
+
+  async function startVersion(quantity, initial) {
+    await page.getByRole('button', { name: 'Criar nova versão' }).click();
+    await page.getByRole('textbox', { name: 'Buscar insumos' }).fill('frango');
+    await page.getByRole('button', { name: 'Buscar insumos' }).click();
+    await page.getByRole('button', { name: 'Adicionar Peito de frango' }).click();
+    const input = page.getByRole('textbox', { name: `Quantidade da receita (${ingredientUnit})` });
+    await expect(input).toHaveValue(initial);
+    await input.fill(quantity);
+    await page.getByRole('button', { name: 'Salvar nova versão' }).click();
+  }
+  await startVersion('12', '10');
+  await page.getByRole('button', { name: 'Reenviar ficha' }).click();
+  await expect(page.getByRole('status')).toContainText('Versão 2.');
+  expect(versions[0]).toEqual(versions[1]);
+  expect(versions[0]).toMatchObject({ numero: '1', rendimento_porcoes: 100,
+    itens: [{ produto_id: ingredient, quantidade_receita: '12', fator_correcao: '1.25' }] });
+  expect(versions[0]).not.toHaveProperty('descricao');
+
+  await page.getByRole('button', { name: 'Voltar à busca' }).click();
+  await page.getByRole('button', { name: 'Abrir ficha de Estrogonofe' }).click();
+  await page.getByRole('button', { name: 'Versão anterior' }).click();
+  await expect(page.getByRole('region', { name: 'Insumos da ficha' })).toContainText('0,1 KG');
+  await expect(page.getByRole('button', { name: 'Criar nova versão' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Voltar à versão mais recente da busca' }).click();
+  ingredientUnit = 'G';
+  await startVersion('14000', '');
+  await expect(page.getByRole('alert')).toContainText('Uma versão mais recente foi salva.');
+  await expect(page.getByRole('button', { name: 'Salvar nova versão' })).toBeDisabled();
+  expect(versions[2].numero).toBe('2');
 });
 
 test('RF-009 mostra a grade da unidade e reusa o envio após resposta incerta', async ({ page }) => {
