@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react';
 import { dishTypes } from '@erp/contracts';
 import type { DishRecipe } from '@erp/contracts';
 import { decimalLabel } from '../services/stock-api.ts';
 
-export function DishRecipeRead({ recipe, action, onAction, created = false }: {
-  recipe: DishRecipe; action: string; onAction: () => void; created?: boolean;
+export function DishRecipeRead({ recipe, action, onAction, created = false, actions }: {
+  recipe: DishRecipe; action: string; onAction: (() => void) | undefined; created?: boolean; actions?: ReactNode;
 }) {
   const details = [
     ['Peso por porção', recipe.peso_porcao_g && `${decimalLabel(recipe.peso_porcao_g)} g`],
@@ -13,7 +14,9 @@ export function DishRecipeRead({ recipe, action, onAction, created = false }: {
     ['Modo de preparo', recipe.modo_preparo],
   ];
   return <section className="card" aria-label={created ? 'Ficha cadastrada' : 'Ficha técnica'}>
-    <div className="section-heading"><h2>{recipe.descricao}</h2><button type="button" onClick={onAction}>{action}</button></div>
+    <div className="section-heading"><h2>{recipe.descricao}</h2><div className="actions">
+      <button type="button" disabled={!onAction} onClick={onAction}>{action}</button>{actions}
+    </div></div>
     {created && <p className="notice" role="status">Ficha técnica cadastrada. Versão {recipe.numero}.</p>}
     <p>{dishTypes[recipe.tipo_prato]} · {recipe.status === 'ATIVO' ? 'Ativo' : 'Inativo'} · Versão {recipe.numero} · Rendimento de {recipe.rendimento_porcoes} porções</p>
     {details.some(([, value]) => value !== null) && <dl>

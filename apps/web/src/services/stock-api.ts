@@ -12,7 +12,7 @@ import type { StockLossReport, StockLossReportQuery } from '@erp/contracts';
 import { isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuGrade } from '@erp/contracts';
 import type { MenuDraft, MenuDraftDetail, MenuDraftPage, MenuDraftResult, MenuEstimateChanges, MenuGrade, MenuPeriod } from '@erp/contracts';
 import { isDishIngredients, isDishRecipe, isDishSearchPage } from '@erp/contracts';
-import type { DishIngredientOption, DishRecipe, DishRecipeInput, DishSearchPage, DishSearchQuery } from '@erp/contracts';
+import type { DishIngredientOption, DishRecipe, DishRecipeInput, DishRecipeVersionInput, DishSearchPage, DishSearchQuery } from '@erp/contracts';
 import type { StockLossBatchRegistration } from '@erp/contracts';
 import type { StockLossReviewState, StockLossPanel, StockLossRegistration, StockLossRegistrationContext } from '@erp/contracts';
 
@@ -39,6 +39,13 @@ export class StockApi {
   async createDishRecipe(unit: string, input: DishRecipeInput): Promise<DishRecipe> {
     const data = await this.request(unit, '/pratos', input);
     if (!isDishRecipe(data) || data.numero !== 1) throw new RequestError(503);
+    return data;
+  }
+
+  async createDishRecipeVersion(unit: string, id: string, input: DishRecipeVersionInput): Promise<DishRecipe> {
+    if (!isStockId(id)) throw new RequestError(400);
+    const data = await this.request(unit, `/pratos/${id}/versoes`, input);
+    if (!isDishRecipe(data) || data.id !== id || data.numero !== Number(input.numero) + 1) throw new RequestError(503);
     return data;
   }
 
