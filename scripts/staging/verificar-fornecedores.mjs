@@ -26,7 +26,7 @@ try {
  }
  const balance=await api('editorA',`/api/unidades/${a}/estoque/saldos`);
  proof.phase='crud';const original=input('API','API5');let s=(await api('editorA',base(a),'POST',original,201)).fornecedor;
- assert.equal(s.pedido_minimo,'0.000001');assert.equal(s.agricultura_familiar,false);assert.equal((await api('editorB',base(b)+query(s.razao_social))).fornecedores[0].id,s.id);
+ assert.equal(s.pedido_minimo,'0.000001');assert.equal(s.agricultura_familiar,false);assert.equal((await api('editorB',base(b)+query(s.razao_social))).total,0);
  await api('editorA',base(a),'POST',{...original,razao_social:s.razao_social.toLowerCase()},409);
  await api('editorA',base(a),'POST',{...original,razao_social:'Outra razão '+nonce},409);
  const prior=s.revisao;s=(await api('editorA',base(a)+'/'+s.id,'PATCH',{...original,pedido_minimo:null,revisao:s.revisao})).fornecedor;assert.equal(s.pedido_minimo,null);
@@ -36,7 +36,7 @@ try {
  s=(await api('editorA',base(a)+'/'+s.id+'/status','POST',{revisao:s.revisao,status:'ATIVO'})).fornecedor;
  const linked=(await api('editorA',base(a)+query(''))).fornecedores.find(x=>!x.pode_excluir);assert.ok(linked);await api('editorA',base(a)+'/'+linked.id,'DELETE',{revisao:linked.revisao},409);
  const disposable=(await api('editorA',base(a),'POST',input('Exclusão funcional','DEL5'),201)).fornecedor;await api('editorA',base(a)+'/'+disposable.id,'DELETE',{revisao:disposable.revisao});
- proof.scenarios.push('cadastro compartilhado, documento alfanumérico/duplicidade, zero/null, revisão e ciclo de vida reais','inativo ausente da seleção; fornecedor anterior vinculado não exclui; exclusão funcional nova preserva auditoria');
+ proof.scenarios.push('cadastro por unidade, documento alfanumérico/duplicidade, zero/null, revisão e ciclo de vida reais','inativo ausente da seleção; fornecedor anterior vinculado não exclui; exclusão funcional nova preserva auditoria');
  proof.phase='negative-access';await api(null,base(a)+query(''),'GET',undefined,401);await api('readerA',base(a),'POST',original,403);await api('readerA',base(b)+query(''),'GET',undefined,404);
  await api('stockkeeperA',base(a)+'/'+s.id+'/status','POST',{revisao:s.revisao,status:'INATIVO'},403);await api('stockkeeperA',base(a)+'/'+s.id,'DELETE',{revisao:s.revisao},403);
  s=(await api('stockkeeperA',base(a)+'/'+s.id,'PATCH',{...original,pedido_minimo:'0',revisao:s.revisao})).fornecedor;

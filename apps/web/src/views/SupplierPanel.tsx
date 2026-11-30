@@ -53,7 +53,7 @@ export function SupplierPanel({api,unit,onDirty,onBusy}:{api:SupplierApi;unit:st
   }
   async function lifecycle(row:Supplier,remove=false){
     if(busy||!data?.capacidades.ciclo_vida||!discard())return;
-    if(!window.confirm(remove?`Excluir o fornecedor ${row.razao_social}? Permitido somente sem vínculos.`:`${row.status==='ATIVO'?'Inativar':'Ativar'} o fornecedor ${row.razao_social} no catálogo compartilhado? O histórico será preservado.`))return;
+    if(!window.confirm(remove?`Excluir o fornecedor ${row.razao_social}? Permitido somente sem vínculos.`:`${row.status==='ATIVO'?'Inativar':'Ativar'} o fornecedor ${row.razao_social} nesta unidade? O histórico será preservado.`))return;
     setBusy(true);setError('');setMessage('');
     try {if(remove)await api.remove(unit,row);else await api.status(unit,row);setDraft(undefined);setDirty(false);setMessage(remove?'Fornecedor excluído; auditoria preservada.':'Status do fornecedor atualizado.');setReload(value=>value+1);}catch(err){setError(supplierError(err));}finally{setBusy(false);}
   }
@@ -61,7 +61,7 @@ export function SupplierPanel({api,unit,onDirty,onBusy}:{api:SupplierApi;unit:st
   function field(key:Field){if(!draft)return null;const limit=key==='razao_social'?200:key==='cnpj_cpf'?24:supplierTextLimits[key as keyof typeof supplierTextLimits];
     return <label className="field" key={key}>{labels[key]}<input aria-label={labels[key]} value={draft[key]} maxLength={limit} inputMode={key==='pedido_minimo'?'decimal':key==='prazo_entrega_dias'?'numeric':undefined} required={key==='razao_social'||key==='cnpj_cpf'} aria-invalid={!!fields[key]} aria-describedby={`fornecedor-${key}-erro`} onChange={event=>edit(key,event.target.value)}/><span id={`fornecedor-${key}-erro`}>{fields[key]}</span></label>;
   }
-  return <section className="card" aria-label="Cadastro de fornecedores"><p className="notice">Cadastro compartilhado pelas unidades. Inativar preserva o histórico e retira o fornecedor de novos recebimentos.</p>
+  return <section className="card" aria-label="Cadastro de fornecedores"><p className="notice">A lista mostra os fornecedores da unidade selecionada. Inativar preserva o histórico e retira o fornecedor de novos recebimentos.</p>
     {error&&<p role="alert" className="notice error">{error}</p>}{message&&<p role="status" className="notice success">{message}</p>}
     {draft?<form onSubmit={event=>{event.preventDefault();void save();}}><h2 ref={heading} tabIndex={-1}>{view?'Visualizar fornecedor':selected?'Editar fornecedor':'Novo fornecedor'}</h2>
       <fieldset disabled={busy||view||!data?.capacidades.editar} className="form-grid"><legend>Identificação</legend>{field('razao_social')}{field('cnpj_cpf')}{field('tipo_fornecedor')}

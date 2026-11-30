@@ -37,7 +37,7 @@ before(async () => {
     insert into erp.usuario_unidade values ('${uid(1)}',1),('${uid(2)}',2),('${uid(3)}',1),('${uid(4)}',1),('${uid(5)}',1),('${uid(7)}',1);
     insert into erp.unidade_medida(sigla,descricao,grandeza) values ('KG','Quilograma','MASSA'),('UN','Unidade','CONTAGEM');
     insert into erp.categoria(descricao) values ('Mercearia');
-    insert into erp.fornecedor(razao_social,cnpj_cpf) values ('Fornecedor sintético','11222333000181');
+    insert into erp.fornecedor(unidade_id,razao_social,cnpj_cpf) values (1,'Fornecedor sintético','11222333000181'),(2,'Fornecedor sintético','11222333000181');
     insert into erp.camara(unidade_id,nome,tipo) values (1,'Almoxarifado A','SECO'),(2,'Almoxarifado B','SECO'),(1,'Congelada A','CONGELADO');
   `);
 });
@@ -170,7 +170,7 @@ test('fornecedor: exemplo RFB/máscara, null/zero/precisão e compatibilidade de
  const previous=(await supplier('listar',{q:'sintético',status:'ATIVO',ordem:'asc',offset:0})).fornecedores[0];assert.equal(previous.agricultura_familiar,null);
  let s=(await supplier('criar',supplierInput({cnpj_cpf:'12.abc.345/01de-35',agricultura_familiar:null}))).fornecedor;assert.equal(s.cnpj_cpf,'12ABC34501DE35');assert.equal(s.pedido_minimo,'0.000001');assert.equal(s.prazo_entrega_dias,0);assert.equal(s.agricultura_familiar,null);
  s=(await supplier('editar',{...supplierInput({nome_fantasia:'Nome fantasia',pedido_minimo:null,prazo_entrega_dias:null,agricultura_familiar:true}),id:s.id,revisao:s.revisao})).fornecedor;assert.equal(s.revisao,'2');assert.equal(s.pedido_minimo,null);
- await supplierRejects('editar',{...supplierInput(),id:s.id,revisao:'1'},'PT412');await become(2);assert.equal((await supplier('listar',{q:'fantasia',status:'ATIVO',ordem:'asc',offset:0},2)).fornecedores[0].id,s.id);
+ await supplierRejects('editar',{...supplierInput(),id:s.id,revisao:'1'},'PT412');await become(2);assert.equal((await supplier('listar',{q:'fantasia',status:'ATIVO',ordem:'asc',offset:0},2)).total,0);
 }));
 test('fornecedor: unicidade de nome/documento e validação SQL sem coerção ou alteração parcial',async()=>actor(4,async()=>{
  await supplier('criar',supplierInput({razao_social:'Fornecedor  Especial'}));
@@ -185,11 +185,20 @@ test('fornecedor: I sem X, leitura sem escrita, unidade alheia e DML direto nega
  await become(3);assert.deepEqual((await supplier('listar',{q:'',status:'ATIVO',ordem:'asc',offset:0})).capacidades,{editar:false,ciclo_vida:false});await supplierRejects('criar',supplierInput(),'PT403');await supplierRejects('listar',{q:'',status:'ATIVO',ordem:'asc',offset:0},'PT404',2);
  await db.exec('savepoint dml_supplier');await assert.rejects(()=>db.exec("update erp.fornecedor set razao_social='Indevido'"),{code:'42501'});await db.exec('rollback to savepoint dml_supplier');
 }));
-test('fornecedor: vínculos de outra unidade bloqueiam exclusão e inativo não aceita recebimento',async()=>actor(4,async()=>{
+test('fornecedor: cadastros independentes, recebimento cruzado negado e exclusão com uso bloqueada',async()=>actor(4,async()=>{
  let s=(await supplier('criar',supplierInput())).fornecedor;
- await become(2);const p=(await rpc('produto_salvar',product({descricao:'Fornecedor produto B'}),2)).produto;await rpc('entrada_criar',receipt(p.id,{fornecedor_id:s.id,itens:[line(p.id,{camara_id:'2'})]}),2);await become(4);
+ await db.exec('reset role');await db.query('insert into erp.usuario_unidade values ($1,2)',[uid(1)]);
+ await become(1);const p=(await rpc('produto_salvar',product({descricao:'Fornecedor produto B'}),2)).produto;
+ const copied=(await supplier('criar',supplierInput(),2)).fornecedor;assert.notEqual(copied.id,s.id);
+ await supplierRejects('editar',{...supplierInput(),id:s.id,revisao:s.revisao},'PT404',2);
+ assert.deepEqual((await supplier('exportar',{q:s.razao_social,status:'ATIVO',ordem:'asc',offset:0},2)).fornecedores.map(row=>row.id),[copied.id]);
+ await rejects('entrada_criar',receipt(p.id,{fornecedor_id:s.id,itens:[line(p.id,{camara_id:'2'})]}),'PT422',2);
+ assert.ok((await rpc('contexto',{},2)).fornecedores.some(x=>x.id===copied.id));
+ const local=(await rpc('produto_salvar',product({descricao:'Fornecedor produto A'}),1)).produto;
+ await rpc('entrada_criar',receipt(local.id,{fornecedor_id:s.id}),1);await become(4);
  await supplierRejects('excluir',{id:s.id,revisao:s.revisao},'PT409');s=(await supplier('status',{id:s.id,revisao:s.revisao,status:'INATIVO'})).fornecedor;
- await become(1);assert.ok(!(await rpc('contexto')).fornecedores.some(x=>x.id===s.id));await rejects('entrada_criar',receipt(p.id,{fornecedor_id:s.id}),'PT422');
+ await become(2);assert.equal((await supplier('listar',{q:copied.razao_social,status:'ATIVO',ordem:'asc',offset:0},2)).fornecedores[0].id,copied.id);
+ await become(1);assert.ok(!(await rpc('contexto')).fornecedores.some(x=>x.id===s.id));await rejects('entrada_criar',receipt(local.id,{fornecedor_id:s.id}),'PT422');
  await become(4);const disposable=(await supplier('criar',supplierInput({razao_social:'Descartável',cnpj_cpf:'12345678909'}))).fornecedor;
  assert.deepEqual(await supplier('excluir',{id:disposable.id,revisao:disposable.revisao}),{excluida:true});
  await db.exec('reset role');
@@ -1239,7 +1248,7 @@ test('NF/fornecedor é única entre unidades e erro de item reverte entrada inte
   assert.equal((await rpc('entradas')).entradas.length, 1);
   await db.exec('reset role'); await db.query("select set_config('request.jwt.claim.sub',$1,true)", [uid(2)]); await db.exec('set local role authenticated');
   const b = (await rpc('produto_salvar', product({ descricao: 'Produto B' }), 2)).produto;
-  await rejects('entrada_criar', receipt(b.id, { itens: [line(b.id, { camara_id: '2' })] }), 'PT409', 2);
+  await rejects('entrada_criar', receipt(b.id, { fornecedor_id: '2', itens: [line(b.id, { camara_id: '2' })] }), 'PT409', 2);
 }));
 
 test('data/validade/temperatura/conformidade e vínculo produto/local são validados', async () => actor(1, async () => {
@@ -1349,7 +1358,7 @@ test('duas conexões confirmam uma única vez e NF concorrente entre unidades é
     const p2 = (await rpc('produto_salvar', product({ descricao: 'Produto concorrente B' }), 2)).produto; await db.exec('reset role');
     for (const [client, n] of [[a, 1], [b, 2]]) { await client.query('begin'); await client.query("select set_config('request.jwt.claim.sub',$1,true)", [uid(n)]); await client.query('set local role authenticated'); }
     await rpc('entrada_criar', receipt(p.id, { numero_nf: 'NF-RACE' }), 1, a);
-    pending = rpc('entrada_criar', receipt(p2.id, { numero_nf: 'NF-RACE', itens: [line(p2.id, { camara_id: '2' })] }), 2, b).then((value) => ({ value }), (error) => ({ error }));
+    pending = rpc('entrada_criar', receipt(p2.id, { fornecedor_id: '2', numero_nf: 'NF-RACE', itens: [line(p2.id, { camara_id: '2' })] }), 2, b).then((value) => ({ value }), (error) => ({ error }));
     await waitForLock(pid);
     await a.query('commit'); assert.equal((await pending).error?.code, 'PT409'); await b.query('rollback');
     assert.equal((await db.query("select count(*)::int as n from erp.entrada where numero_nf='NF-RACE'")).rows[0].n, 1);
@@ -1520,7 +1529,7 @@ test('fornecedor: concorrência revalida revogação, recebimento vinculado e do
  const pid=(await b.query('select pg_backend_pid() pid')).rows[0].pid;
  async function waitLock(){for(let i=0;i<200;i++){if((await db.query('select wait_event_type from pg_stat_activity where pid=$1',[pid])).rows[0]?.wait_event_type==='Lock')return;await new Promise(resolve=>setTimeout(resolve,25));}throw Error('Expected blocked supplier operation');}
  try {
-  const id=(await db.query('insert into erp.fornecedor(razao_social,cnpj_cpf) values ($1,$2) returning id::text',['Fornecedor bloqueado',supplierDocument('CAD005LOCK01')])).rows[0].id;
+  const id=(await db.query('insert into erp.fornecedor(unidade_id,razao_social,cnpj_cpf) values (1,$1,$2) returning id::text',['Fornecedor bloqueado',supplierDocument('CAD005LOCK01')])).rows[0].id;
   await a.query('begin');await a.query('select id from erp.fornecedor where id=$1 for update',[id]);
   await b.query('begin');await b.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(1)]);await b.query('set local role authenticated');
   pending=supplier('editar',{...supplierInput(),id,revisao:'1'},1,b).then(value=>({value}),error=>({error}));await waitLock();
@@ -1528,9 +1537,9 @@ test('fornecedor: concorrência revalida revogação, recebimento vinculado e do
   await a.query('begin');await a.query('select id from erp.fornecedor where id=$1 for share',[id]);
   await b.query('begin');await b.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(4)]);await b.query('set local role authenticated');
   pending=supplier('excluir',{id,revisao:'1'},1,b).then(value=>({value}),error=>({error}));await waitLock();
-  await a.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(2)]);await a.query('set local role authenticated');
-  const p=(await rpc('produto_salvar',product({descricao:'Fornecedor concorrente produto B'}),2,a)).produto;
-  await rpc('entrada_criar',receipt(p.id,{fornecedor_id:id,numero_nf:'CAD005-CONCORRENTE',itens:[line(p.id,{camara_id:'2'})]}),2,a);await a.query('commit');assert.equal((await pending).error?.code,'PT409');await b.query('rollback');
+  await a.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(1)]);await a.query('set local role authenticated');
+  const p=(await rpc('produto_salvar',product({descricao:'Fornecedor concorrente produto A'}),1,a)).produto;
+  await rpc('entrada_criar',receipt(p.id,{fornecedor_id:id,numero_nf:'CAD005-CONCORRENTE'}),1,a);await a.query('commit');assert.equal((await pending).error?.code,'PT409');await b.query('rollback');
   await a.query('begin');await a.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(1)]);await a.query('set local role authenticated');await supplier('criar',supplierInput({razao_social:'Fornecedor unicidade concorrente'}),1,a);
   await b.query('begin');await b.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(4)]);await b.query('set local role authenticated');
   pending=supplier('criar',supplierInput({razao_social:'FORNECEDOR UNICIDADE CONCORRENTE'}),1,b).then(value=>({value}),error=>({error}));await waitLock();await a.query('commit');assert.equal((await pending).error?.code,'PT409');await b.query('rollback');
