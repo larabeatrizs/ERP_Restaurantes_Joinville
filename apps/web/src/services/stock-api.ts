@@ -9,8 +9,8 @@ import { isStockId, isStockLossPanel, isStockLossRegistrationContext } from '@er
 import { isStockLossBatchResult } from '@erp/contracts';
 import { isStockLossReport } from '@erp/contracts';
 import type { StockLossReport, StockLossReportQuery } from '@erp/contracts';
-import { isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuGrade } from '@erp/contracts';
-import type { MenuDraft, MenuDraftDetail, MenuDraftPage, MenuDraftResult, MenuEstimateChanges, MenuGrade, MenuPeriod } from '@erp/contracts';
+import { isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuGrade, isMenuMealDishes } from '@erp/contracts';
+import type { MenuDishChange, MenuDraft, MenuDraftDetail, MenuDraftPage, MenuDraftResult, MenuEstimateChanges, MenuGrade, MenuMeal, MenuMealDishes, MenuPeriod } from '@erp/contracts';
 import { isDishIngredients, isDishRecipe, isDishSearchPage } from '@erp/contracts';
 import type { DishIngredientOption, DishRecipe, DishRecipeInput, DishRecipeVersionInput, DishSearchPage, DishSearchQuery } from '@erp/contracts';
 import type { StockLossBatchRegistration } from '@erp/contracts';
@@ -53,6 +53,16 @@ export class StockApi {
     if (!isStockId(version)) throw new RequestError(400);
     const data = await this.request(unit, `/cardapios/rascunhos/${version}`, changes, 'PATCH');
     if (!isMenuDraftDetail(data, version)) throw new RequestError(503);
+    return data;
+  }
+
+  async menuMealDishes(unit: string, version: string, input: MenuMeal | MenuDishChange): Promise<MenuMealDishes> {
+    if (!isStockId(version)) throw new RequestError(400);
+    const path = `/cardapios/rascunhos/${version}/pratos`;
+    const data = 'acao' in input
+      ? await this.request(unit, path, input, 'PATCH')
+      : await this.request(unit, `${path}?${new URLSearchParams({ ...input })}`);
+    if (!isMenuMealDishes(data)) throw new RequestError(503);
     return data;
   }
   async menuDrafts(unit: string, cursor?: string): Promise<MenuDraftPage> {

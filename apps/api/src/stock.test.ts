@@ -57,6 +57,10 @@ function fixture(options: { authError?: Error; repositoryError?: Error } = {}) {
       collect('menuDraft', unit, version);
       return { cardapio_id: '1', versao_id: version, inicio: '2026-11-26', fim: '2026-11-28', tipo_periodo: 'SEMANAL', revisao: '1', refeicoes: [] };
     },
+    async menuMealDishes(unit, version, input) {
+      collect('menuMealDishes', unit, version, input);
+      return { revisao: '2', pratos: [] };
+    },
     async editMenuEstimates(unit, version, changes) {
       collect('editMenuEstimates', unit, version, changes);
       return { cardapio_id: '1', versao_id: version, inicio: '2026-11-26', fim: '2026-11-28', tipo_periodo: 'SEMANAL',
@@ -166,6 +170,23 @@ test('RF-009 exige revisão e aceita somente alterações de estimativas', async
   assert.equal((await app.fetch(request(path, 'PATCH', { ...changes, substituir: true }))).status, 200);
   assert.deepEqual(calls, [{ name: 'editMenuEstimates', args: ['1', product.id, changes] },
     { name: 'editMenuEstimates', args: ['1', product.id, { ...changes, substituir: true }] }]);
+});
+
+test('RF-009 consulta e edita pratos de uma refeição usando revisão e IDs exatos', async () => {
+  const { app, calls } = fixture();
+  const path = '/cardapios/rascunhos/' + product.id + '/pratos';
+  const meal = { data: '2026-11-26', tipo_refeicao: 'ALMOCO' };
+  const query = new URLSearchParams(meal);
+  const add = { ...meal, acao: 'adicionar', revisao: '1', prato_versao_id: product.id };
+  const remove = { ...meal, acao: 'remover', revisao: '2', ordem: 1 };
+  assert.equal((await app.fetch(new Request(base + path + '?' + query))).status, 401);
+  assert.equal((await app.fetch(request(path + '?' + query + '&data=2026-11-27'))).status, 400);
+  assert.equal((await app.fetch(request(path, 'PATCH', { ...add, prato_versao_id: 1 }))).status, 422);
+  assert.equal((await app.fetch(request(path, 'PATCH', { ...remove, prato_versao_id: product.id }))).status, 422);
+  assert.equal((await app.fetch(request(path + '?' + query))).status, 200);
+  assert.equal((await app.fetch(request(path, 'PATCH', add))).status, 200);
+  assert.equal((await app.fetch(request(path, 'PATCH', remove))).status, 200);
+  assert.deepEqual(calls, [meal, add, remove].map(value => ({ name: 'menuMealDishes', args: ['1', product.id, value] })));
 });
 
 test('RF-009 valida grade e rascunho sem aceitar campos de autoridade', async () => {

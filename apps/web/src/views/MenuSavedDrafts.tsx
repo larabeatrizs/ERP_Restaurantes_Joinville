@@ -4,6 +4,7 @@ import { isMenuEstimateChanges } from '@erp/contracts';
 import type { MenuDraftDetail, MenuDraftPage, MenuMeal } from '@erp/contracts';
 import { RequestError } from '../services/api.ts';
 import type { StockApi } from '../services/stock-api.ts';
+import { MenuMealDishes } from './MenuMealDishes.tsx';
 import { Skeleton } from './Skeleton.tsx';
 
 export const mealLabels = { CAFE_MANHA: 'Café da manhã', ALMOCO: 'Almoço', JANTAR: 'Jantar' };
@@ -26,6 +27,7 @@ export function MenuSavedDrafts({ api, unit, onDirty, onBusy }: {
   const [saveError, setSaveError] = useState('');
   const [saved, setSaved] = useState('');
   const [saving, setSaving] = useState(false);
+  const [dishMeal, setDishMeal] = useState<MenuMeal>();
   const cursor = cursors.at(-1);
 
   useEffect(() => {
@@ -113,7 +115,9 @@ export function MenuSavedDrafts({ api, unit, onDirty, onBusy }: {
         ? 'Outra sessão alterou o rascunho. Recarregue a versão antes de editar novamente.'
         : err instanceof RequestError && err.status === 422
           ? 'Confira as estimativas e se as refeições continuam disponíveis no calendário da unidade.'
-          : 'Não foi possível confirmar a alteração. Confira a versão antes de reenviar.');
+          : err instanceof RequestError && err.status === 409
+            ? 'Remova os pratos vinculados antes de retirar a refeição.'
+            : 'Não foi possível confirmar a alteração. Confira a versão antes de reenviar.');
     } finally {
       setSaving(false);
       onBusy(false);
@@ -123,7 +127,7 @@ export function MenuSavedDrafts({ api, unit, onDirty, onBusy }: {
   return <section className="card" aria-label="Rascunhos salvos">
     <div className="section-heading">
       <h2>{version ? 'Rascunho salvo' : 'Rascunhos salvos'}</h2>
-      {version && <button type="button" disabled={saving} onClick={() => {
+      {version && !dishMeal && <button type="button" disabled={saving} onClick={() => {
         if (estimates && !window.confirm('Descartar as estimativas ainda não salvas?')) return;
         cancelEdit(); setSaved(''); prepareRead(); setVersion(undefined); setDetail(undefined);
       }}>Voltar aos rascunhos</button>}
@@ -133,12 +137,18 @@ export function MenuSavedDrafts({ api, unit, onDirty, onBusy }: {
       onClick={() => { prepareRead(); setReload(value => value + 1); }}>Tentar novamente</button></>}
     {!loading && !error && (version ? detail && <>
       <p>{periodLabels[detail.tipo_periodo]} · {dateLabel(detail.inicio)} a {dateLabel(detail.fim)}</p>
+      {dishMeal ? <MenuMealDishes api={api} unit={unit} version={detail.versao_id} meal={dishMeal}
+        title={`Pratos de ${mealLabels[dishMeal.tipo_refeicao]} em ${dateLabel(dishMeal.data)}`}
+        onBusy={onBusy} onClose={() => {
+          setDishMeal(undefined); prepareRead(); setReload(value => value + 1);
+        }} /> : <>
       {saved && <p role="status" className="notice">{saved}</p>}
       {saveError && <p role="alert" className="notice error">{saveError}</p>}
       {!editableMeals.length && <p>Nenhuma refeição disponível para exibir.</p>}
         <form onSubmit={event => void saveEstimates(event)}>
           {!!editableMeals.length && <div className="table-wrap" role="region" aria-label="Refeições do rascunho" tabIndex={0}>
-          <table><thead><tr>{grade && <th scope="col">Incluir</th>}<th>Data</th><th>Refeição</th><th>Refeições estimadas</th></tr></thead>
+          <table><thead><tr>{grade && <th scope="col">Incluir</th>}<th>Data</th><th>Refeição</th><th>Refeições estimadas</th>
+            {!estimates && <th scope="col">Pratos</th>}</tr></thead>
             <tbody>{editableMeals.map(row => {
               const key = mealKey(row);
               const checked = !!estimates && Object.hasOwn(estimates, key);
@@ -162,6 +172,12 @@ export function MenuSavedDrafts({ api, unit, onDirty, onBusy }: {
                     setEstimates({ ...estimates, [key]: event.target.value });
                     onDirty(true);
                   }} /> : !grade && 'estimadas' in row ? String(row.estimadas) : '—'}</td>
+              {!estimates && <td><button type="button" disabled={saving}
+                aria-label={`Pratos de ${mealLabels[row.tipo_refeicao]} em ${dateLabel(row.data)}`}
+                onClick={() => {
+                  setSaveError(''); setSaved('');
+                  setDishMeal({ data: row.data, tipo_refeicao: row.tipo_refeicao });
+                }}>Gerenciar pratos</button></td>}
             </tr>;
             })}</tbody></table>
           </div>}
@@ -179,6 +195,7 @@ export function MenuSavedDrafts({ api, unit, onDirty, onBusy }: {
             </>}
           </div>
         </form>
+      </>}
     </> : page && <>
       {!page.rascunhos.length ? <p>Nenhum rascunho nesta página.</p> :
         <div className="table-wrap" role="region" aria-label="Lista de rascunhos" tabIndex={0}>

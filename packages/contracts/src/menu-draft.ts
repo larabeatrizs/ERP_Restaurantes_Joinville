@@ -1,7 +1,7 @@
 import { isRecord } from './index.ts';
 import { mealTypes } from './calendar.ts';
 import type { MealType } from './calendar.ts';
-import { hasExactFields, isIsoDate, isStockId } from './stock.ts';
+import { hasExactFields, isIsoDate, isStockId, isText } from './stock.ts';
 
 const periodFields = ['inicio', 'fim', 'tipo_periodo'];
 export interface MenuPeriod { inicio: string; fim: string; tipo_periodo: 'SEMANAL' | 'MENSAL' }
@@ -13,6 +13,41 @@ export interface MenuDraftSummary extends MenuPeriod, MenuDraftResult {}
 export interface MenuDraftDetail extends MenuDraftSummary { revisao: string; refeicoes: MenuDraft['refeicoes'] }
 export interface MenuDraftPage { rascunhos: MenuDraftSummary[]; proximo: string | null }
 export type MenuEstimateChanges = Pick<MenuDraftDetail, 'revisao' | 'refeicoes'> & { substituir?: true };
+export type MenuDishChange = MenuMeal & { revisao: string } & (
+  { acao: 'adicionar'; prato_versao_id: string } | { acao: 'remover'; ordem: number }
+);
+export interface MenuMealDishes {
+  revisao: string;
+  pratos: { ordem: number; prato_versao_id: string; prato_id: string; numero: number; descricao: string }[];
+}
+
+const mealFields = ['data', 'tipo_refeicao'];
+const positiveInteger = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 2147483647;
+
+export function isMenuMeal(value: unknown): value is MenuMeal {
+  return isRecord(value) && hasExactFields(value, mealFields)
+    && isIsoDate(value.data) && mealTypes.some(meal => meal === value.tipo_refeicao);
+}
+
+export function isMenuDishChange(value: unknown): value is MenuDishChange {
+  if (!isRecord(value) || !isMenuMeal({ data: value.data, tipo_refeicao: value.tipo_refeicao }) || !isStockId(value.revisao)) return false;
+  const fields = [...mealFields, 'acao', 'revisao'];
+  if (value.acao === 'adicionar') return hasExactFields(value, [...fields, 'prato_versao_id']) && isStockId(value.prato_versao_id);
+  return value.acao === 'remover' && hasExactFields(value, [...fields, 'ordem']) && positiveInteger(value.ordem);
+}
+
+export function isMenuMealDishes(value: unknown): value is MenuMealDishes {
+  if (!isRecord(value) || !hasExactFields(value, ['revisao', 'pratos']) || !isStockId(value.revisao) || !Array.isArray(value.pratos)) return false;
+  let last = 0;
+  for (const row of value.pratos) {
+    if (!isRecord(row) || !hasExactFields(row, ['ordem', 'prato_versao_id', 'prato_id', 'numero', 'descricao'])
+      || !positiveInteger(row.ordem) || row.ordem <= last || !isStockId(row.prato_versao_id) || !isStockId(row.prato_id)
+      || !positiveInteger(row.numero) || !isText(row.descricao, 200)) return false;
+    last = row.ordem;
+  }
+  return true;
+}
 
 export function isMenuPeriod(value: unknown): value is MenuPeriod {
   if (!isRecord(value) || !hasExactFields(value, periodFields) || !isIsoDate(value.inicio) || !isIsoDate(value.fim)

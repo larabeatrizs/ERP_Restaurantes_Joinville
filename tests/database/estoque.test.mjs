@@ -653,7 +653,28 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   await sqlRejects(`insert into erp.prato_item values(${later},${packaging.id},1,1,false,null)`, '23514');
   await db.query('insert into erp.prato_item values($1,$2,1,1,true,null)', [later, packaging.id]);
   await sqlRejects(`insert into erp.cardapio_prato values(2,${meal},${original},1,null,null,null)`, '23503');
-  await db.query('insert into erp.cardapio_prato(unidade_id,cardapio_refeicao_id,prato_versao_id,ordem) values(1,$1,$2,1)', [meal, original]);
+  await db.exec(`insert into erp.calendario_unidade(unidade_id,atende_feriados) values(1,false);
+    insert into erp.calendario_semanal values(1,3);
+    insert into erp.refeicao_habilitada(unidade_id,tipo,inicio,fim) values(1,'ALMOCO','11:00','14:00')`);
+  const target = { data: '2026-11-25', tipo_refeicao: 'ALMOCO' };
+  const link = { ...target, acao: 'adicionar', revisao: '1', prato_versao_id: original };
+  const links = async (input, unit = 1, versionId = first.id) => (await db.query(
+    'select erp.cardapio_pratos($1,$2,$3::jsonb) as resultado', [unit, versionId, JSON.stringify(input)],
+  )).rows[0].resultado;
+  await become(1);
+  await sqlRejects(`select erp.cardapio_pratos(1,${first.id},'${JSON.stringify(link)}')`, 'PT403');
+  await become(7);
+  await sqlRejects('select * from erp.cardapio_prato', '42501');
+  assert.deepEqual(await links(target), { revisao: '1', pratos: [] });
+  const linked = await links(link);
+  assert.deepEqual(linked, { revisao: '2', pratos: [
+    { ordem: 1, prato_versao_id: original, prato_id: dish, numero: 1, descricao: 'Estrogonofe' },
+  ] });
+  await sqlRejects(`select erp.cardapio_pratos(1,${first.id},'${JSON.stringify(link)}')`, 'PT412');
+  await sqlRejects(`select erp.cardapio_pratos(2,${first.id},'${JSON.stringify(target)}')`, 'PT404');
+  assert.deepEqual(await links(target), linked);
+  assert.deepEqual(await links(target, 1, second.id), { revisao: '1', pratos: [] });
+  await db.exec('reset role');
   const portion = (await db.query(`select trunc(i.quantidade_receita/v.rendimento_porcoes,2)::text as porcao
     from erp.cardapio_prato cp join erp.prato_versao v on v.id=cp.prato_versao_id
     join erp.prato_item i on i.prato_versao_id=v.id where cp.cardapio_refeicao_id=$1`, [meal])).rows[0].porcao;
@@ -662,7 +683,13 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   await db.query("update erp.prato set status='INATIVO' where id=$1", [dish]);
   await sqlRejects(`insert into erp.cardapio_prato values(1,${meal},${later},2,null,null,null)`, '23514');
   assert.equal((await db.query('select prato_versao_id::text from erp.cardapio_prato')).rows[0].prato_versao_id, original);
-  await db.exec('delete from erp.cardapio_prato');
+  await become(7);
+  const inactive = { ...link, revisao: '2', prato_versao_id: later };
+  await sqlRejects(`select erp.cardapio_pratos(1,${first.id},'${JSON.stringify(inactive)}')`, 'PT422');
+  assert.deepEqual(await links({ ...target, acao: 'remover', revisao: '2', ordem: 1 }), { revisao: '3', pratos: [] });
+  await db.exec('reset role');
+  assert.deepEqual((await db.query("select acao from erp.auditoria_estoque where acao in ('cardapio_adicionar_prato','cardapio_remover_prato') order by id")).rows,
+    [{ acao: 'cardapio_adicionar_prato' }, { acao: 'cardapio_remover_prato' }]);
   await sqlRejects(`insert into erp.prato_item values(${original},${packaging.id},1,1,true,null)`, '23514');
   await become(7);
   await sqlRejects('select * from erp.prato_versao', '42501');

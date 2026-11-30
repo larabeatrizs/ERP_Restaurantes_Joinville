@@ -252,6 +252,71 @@ test('calendário data especial substitui rotina e consulta passa pela API salva
  const state=await setup(page,{calendar:config()});await page.getByRole('button',{name:'Adicionar data especial',exact:true}).click();const e=page.getByRole('group',{name:'Edição da data especial',exact:true});await e.getByLabel('Data *',{exact:true}).fill('2026-11-15');await e.getByLabel('Descrição da data *',{exact:true}).fill('Domingo especial');await e.getByLabel('Funcionamento na data *',{exact:true}).selectOption('ESPECIAL');await e.getByRole('checkbox',{name:'Jantar',exact:true}).check();await e.getByLabel('Início — Jantar',{exact:true}).fill('18:00');await e.getByLabel('Fim — Jantar',{exact:true}).fill('20:00');await e.getByLabel('Capacidade — Jantar',{exact:true}).fill('50');await reviewSave(page);await expect(page.getByText('Calendário salvo com sucesso.',{exact:true})).toBeVisible();expect(state.writes[0].excecoes[0].refeicoes[0].capacidade).toBe(50);
  await page.getByLabel('Data da consulta',{exact:true}).fill('2026-11-15');await page.getByRole('button',{name:'Consultar funcionamento',exact:true}).click();await expect(page.getByText('Unidade com refeições nesta data.',{exact:true})).toBeVisible();expect(state.queries.at(-1)).toContain('data=2026-11-15');
 });
+test('RF-009 vincula e remove a versão da ficha na refeição do rascunho', async ({ page }) => {
+  await setup(page);
+  const target = { data: '2026-11-27', tipo_refeicao: 'ALMOCO' };
+  const draft = { inicio: target.data, fim: target.data, tipo_periodo: 'SEMANAL', cardapio_id: '34', versao_id: '35' };
+  const dish = { id: '91', numero: 2, descricao: 'Estrogonofe', tipo_prato: 'PROTEINA', status: 'ATIVO', rendimento_porcoes: 100 };
+  let revision = '1';
+  let dishes = [];
+  await page.route(/\/api\/unidades\/\d+\/pratos(?:\?|\/91\?)/, route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/91')) {
+      expect(url.searchParams.get('numero')).toBe('2');
+      return route.fulfill({ json: { ...dish, versao_id: '93', peso_porcao_g: null, unidade_porcao: null,
+        porcoes_por_unidade_compra: null, modo_preparo: null, kcal_porcao: null,
+        itens: [{ produto_id: '42', produto: 'Frango', unidade: 'KG', quantidade_receita: '10',
+          quantidade_porcao: '0.1', fator_correcao: '1', custo_indireto: false, observacao: null }] } });
+    }
+    expect(Object.fromEntries(url.searchParams)).toEqual({ q: 'frango', tipo: 'PROTEINA' });
+    return route.fulfill({ json: { pratos: [dish], proximo: null } });
+  });
+  await page.route('**/cardapios/rascunhos**', route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname.endsWith('/rascunhos')) return route.fulfill({ json: { rascunhos: [draft], proximo: null } });
+    if (url.pathname.endsWith('/35')) return route.fulfill({ json: { ...draft, revisao: revision, refeicoes: [{ ...target, estimadas: 100 }] } });
+    expect(url.pathname).toContain(`/${a}/cardapios/rascunhos/35/pratos`);
+    if (request.method() === 'GET') {
+      expect(Object.fromEntries(url.searchParams)).toEqual(target);
+    } else {
+      const body = request.postDataJSON();
+      if (revision === '1') {
+        revision = '2';
+        return route.fulfill({ status: 412, json: {} });
+      }
+      if (revision === '2') {
+        expect(body).toEqual({ ...target, revisao: '2', acao: 'adicionar', prato_versao_id: '93' });
+        dishes = [{ ordem: 1, prato_versao_id: '93', prato_id: dish.id, numero: 2, descricao: dish.descricao }];
+        revision = '3';
+      } else {
+        expect(body).toEqual({ ...target, revisao: '3', acao: 'remover', ordem: 1 });
+        dishes = [];
+        revision = '4';
+      }
+    }
+    return route.fulfill({ json: { revisao: revision, pratos: dishes } });
+  });
+  await page.getByRole('link', { name: 'Cardápios', exact: true }).click();
+  await page.getByRole('button', { name: 'Consultar rascunhos salvos' }).click();
+  await page.getByRole('button', { name: 'Abrir rascunho #34' }).click();
+  const manage = page.getByRole('button', { name: 'Pratos de Almoço em 27/11/2026' });
+  await manage.click();
+  await page.getByLabel('Nome ou ingrediente').fill('frango');
+  await page.getByLabel('Tipo de prato').selectOption('PROTEINA');
+  await page.getByRole('button', { name: 'Buscar pratos' }).click();
+  const add = page.getByRole('button', { name: 'Adicionar Estrogonofe, versão 2' });
+  await add.click();
+  await expect(page.getByRole('alert')).toContainText('Outra sessão alterou o rascunho');
+  await page.getByRole('button', { name: 'Recarregar pratos' }).click();
+  await add.click();
+  await expect(page.getByRole('list', { name: 'Pratos vinculados' })).toContainText('Estrogonofe · Versão 2');
+  await page.getByRole('button', { name: 'Voltar às refeições' }).click();
+  await manage.click();
+  await page.getByRole('button', { name: 'Remover Estrogonofe, versão 2, posição 1' }).click();
+  await expect(page.getByText('Nenhum prato vinculado.')).toBeVisible();
+});
+
 test('calendário conflito preserva rascunho/motivo e permite cancelar navegação',async({page})=>{
  const state=await setup(page,{calendar:config()});await page.getByLabel('Capacidade — Almoço',{exact:true}).fill('75');state.failure=412;await reviewSave(page,'Motivo preservado');await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Outra pessoa alterou');await expect(page.getByLabel('Motivo da alteração *',{exact:true})).toHaveValue('Motivo preservado');await page.getByRole('button',{name:'Voltar à edição',exact:true}).click();await expect(page.getByLabel('Capacidade — Almoço',{exact:true})).toHaveValue('75');page.once('dialog',d=>d.dismiss());await page.getByRole('navigation',{name:'Principal'}).getByRole('link',{name:'Produtos',exact:true}).click();await expect(page.getByRole('heading',{name:'Calendário e refeições',exact:true})).toBeVisible();expect(state.calendar.refeicoes[0].capacidade).toBeNull();
 });
