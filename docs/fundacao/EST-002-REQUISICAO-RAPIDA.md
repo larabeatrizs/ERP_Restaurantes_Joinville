@@ -74,7 +74,9 @@ O comando RF-005 permite à nutricionista vinculada criar o prato e sua primeira
 
 Em **Pratos e fichas**, a nutricionista busca insumos ativos, preenche o rendimento e as quantidades da receita e confere o resultado por porção após gravar. A busca lista até 25 alimentos ou descartáveis por consulta. O reenvio após resposta incerta preserva a chave da ficha.
 
-**Consultar fichas salvas** permite buscar pelo nome do prato ou ingrediente e filtrar pelo tipo do prato. A lista paginada inclui pratos ativos e inativos e abre a versão exibida na busca. A consulta usa o perfil previsto na matriz e requer vínculo ativo com a unidade. Novas versões, seleção no cardápio, publicação e validação em staging seguem pendentes.
+**Consultar fichas salvas** permite buscar pelo nome do prato ou ingrediente e filtrar pelo tipo do prato. A lista paginada inclui pratos ativos e inativos e abre a versão exibida na busca. A consulta usa o perfil previsto na matriz e requer vínculo ativo com a unidade.
+
+A API RF-005 permite à nutricionista gravar uma nova versão da ficha a partir do número da versão atual. O banco serializa a gravação por prato, recusa a versão-base desatualizada e preserva fichas e vínculos anteriores. Gravação e auditoria são atômicas. Reenviar a mesma chave devolve a versão criada originalmente, inclusive depois de outra versão. A tela de versionamento, a seleção no cardápio, a publicação e a validação em staging seguem pendentes.
 
 `WithdrawalAllocationInput` contém `revisao` textual e `destinos`, lista de pares `cardapio_refeicao_id`/`quantidade`. É a substituição integral da distribuição de **um item da retirada**, não um incremento sobre a lista anterior. IDs e quantidades permanecem strings: até 12 inteiros e seis decimais, sem arredondamento binário. A lista pode estar vazia (pendência) ou parcial; o total não excede a quantidade original. Uma refeição aparece uma vez por item. Limite técnico de payload: 100 destinos por atualização; não limita o número de refeições do restaurante. A revisão será comparada atomicamente com a persistida em C2; C1 só valida sua representação.
 
