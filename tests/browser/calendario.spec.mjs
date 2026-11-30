@@ -69,6 +69,17 @@ test('RF-005 cadastra e versiona fichas com reenvio, histórico e proteção con
     return route.fulfill({ status: 201, json: recipe });
   });
   await page.getByRole('link', { name: 'Pratos e fichas', exact: true }).click();
+  const createMode = page.getByRole('button', { name: 'Nova ficha técnica', exact: true });
+  const savedMode = page.getByRole('button', { name: 'Consultar fichas salvas', exact: true });
+  await expect(createMode).toHaveAttribute('aria-pressed', 'true');
+  await expect(createMode).toHaveCSS('background-color', 'rgb(91, 15, 26)');
+  await expect(savedMode).toHaveAttribute('aria-pressed', 'false');
+  await savedMode.click();
+  await expect(savedMode).toHaveAttribute('aria-pressed', 'true');
+  await expect(createMode).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Buscar fichas' })).toBeVisible();
+  await createMode.click();
+  await expect(page.getByRole('heading', { name: 'Nova ficha técnica' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Buscar insumos' }).fill('frango');
   await page.getByRole('button', { name: 'Buscar insumos' }).click();
   await page.getByRole('button', { name: 'Adicionar Peito de frango' }).click();
