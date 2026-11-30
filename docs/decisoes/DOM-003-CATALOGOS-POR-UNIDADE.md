@@ -16,7 +16,9 @@ O isolamento deve funcionar na tela, nas exportações, nas RPCs e nas restriç�
 
 ## Inventário do staging em 30/11/2026
 
-A consulta ao banco encontrou zero medidas, categorias, fornecedores, produtos, pratos e motivos de perda. A prévia de importação mantém 60 itens cujo cadastro pendente não tem unidade atribuída. O destino dessa prévia precisa ser definido antes de disponibilizá-la nos catálogos locais. Uma recontagem antes da migração deve detectar cadastros criados depois deste inventário.
+A consulta ao banco encontrou zero medidas, categorias, fornecedores, produtos, pratos e motivos de perda. A prévia contém 60 itens globais e 114 referências de origem, conforme o [inventário de carga](../fundacao/CARGA-002-PREVIA-FONTES.md). Uma recontagem antes da migração deve detectar cadastros criados depois deste inventário.
+
+O plano usa a correspondência já confirmada no CARGA-002, da aba RP1 para Bucarein e da aba RP2 para Adhemar Garcia. Um nome com origem nas duas abas gera dois pendentes independentes no ensaio, cada qual com as referências de sua aba. Origem sem correspondência comprovada fica em revisão administrativa. A reconciliação por aba e a contagem dos pendentes resultantes fazem parte da validação da migração antes da aplicação.
 
 ## Critérios para integração
 
