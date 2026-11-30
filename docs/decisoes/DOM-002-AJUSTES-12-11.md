@@ -1,5 +1,7 @@
 # DOM-002 — Ajustes solicitados em 12/11/2026
 
+A decisão de compartilhamento dos catálogos foi revista em 30/11/2026. Consulte [DOM-003 — Catálogos por unidade](DOM-003-CATALOGOS-POR-UNIDADE.md).
+
 Fonte: mensagem explícita da responsável, com prints de Início, Produtos e Movimentações. A direção abaixo revisa o planejamento anterior; não equivale a aceite institucional de implantação. [Issue #31](https://github.com/larabeatrizs/ERP_Restaurantes_Joinville/issues/31). Preservar o DRS e seus IDs; detalhar os novos contratos por incremento.
 
 **Confirmação em 17/11 — edição de usuários:** a responsável adotou a proposta de editar nome/perfil/unidades preservando login/email/senha; alterações do próprio perfil/vínculos exigem outro administrador; último ADMIN ativo não pode ser rebaixado. [ADM-005](../fundacao/ADM-005-CONSULTA-E-EDICAO.md) implementa detalhe/edição e CSV com revisão, motivo e auditoria, mantendo status/inativação e mudanças de identidade em recortes próprios. Resposta expressa recebida após a preparação inicial B/C1; não permanece decisão pendente.
