@@ -7,7 +7,7 @@ import { ApiError } from '../errors.ts';
 import { isLossConfiguration } from '@erp/contracts';
 import { isStockLossAttachment, isStockLossBatchResult } from '@erp/contracts';
 import { isStockLossReport } from '@erp/contracts';
-import { isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuGrade } from '@erp/contracts';
+import { isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuGrade, isMenuMealDishes } from '@erp/contracts';
 import { isDishIngredients, isDishRecipe, isDishSearchPage } from '@erp/contracts';
 
 function unavailable(): never { throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Serviço de estoque indisponível.'); }
@@ -168,8 +168,16 @@ export function createSupabaseStockSession(env: StockRuntimeEnv, token: string, 
       },
       async editMenuEstimates(unit, version, changes) {
         const result = await client.schema('erp').rpc('cardapio_editar_estimativas', { p_unidade: unit, p_versao: version, p_dados: changes });
+        if (result.error?.code === '23503') throw new ApiError(409, 'CONFLICT', 'Remova os pratos vinculados antes de retirar a refeição.');
         translate(result.error, result.status);
         if (!isMenuDraftDetail(result.data, version)) unavailable();
+        return result.data;
+      },
+      async menuMealDishes(unit, version, input) {
+        const result = await client.schema('erp').rpc('cardapio_pratos', { p_unidade: unit, p_versao: version, p_dados: input });
+        if (result.error?.code === 'PT412') throw new ApiError(412, 'PRECONDITION_FAILED', 'O rascunho mudou. Recarregue antes de salvar.');
+        translate(result.error, result.status);
+        if (!isMenuMealDishes(result.data)) unavailable();
         return result.data;
       },
       async menuDrafts(unit, cursor) {

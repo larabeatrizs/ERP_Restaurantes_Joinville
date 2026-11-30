@@ -1,6 +1,6 @@
 import { readJson } from './read-json.ts';
 import { isStockLossReportQuery } from '@erp/contracts';
-import { isMenuDraft, isMenuEstimateChanges, isMenuPeriod } from '@erp/contracts';
+import { isMenuDishChange, isMenuDraft, isMenuEstimateChanges, isMenuMeal, isMenuPeriod } from '@erp/contracts';
 import { isDishRecipeInput, isDishRecipeVersionInput, isDishSearchQuery } from '@erp/contracts';
 import { hasExactFields, isEntradaInput, isProductLinkInput, isProdutoInput, isRecord, isStockId, isText } from '@erp/contracts';
 import { isStockLedgerFilters, isStockLossDecision, isStockLossRegistration, isStockLossBatchRegistration, stockLossAttachmentMaxBytes } from '@erp/contracts';
@@ -55,9 +55,10 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   const lossAttachment = /^estoque\/perdas\/([^/]+)\/anexo$/.exec(route)?.[1];
   const menu = route === 'cardapios/rascunho';
   const menuVersion = /^cardapios\/rascunhos\/([^/]+)$/.exec(route)?.[1];
+  const menuDishes = /^cardapios\/rascunhos\/([^/]+)\/pratos$/.exec(route)?.[1];
   const dish = /^pratos\/([^/]+)$/.exec(route)?.[1];
   const dishVersions = /^pratos\/([^/]+)\/versoes$/.exec(route)?.[1];
-  const allow = menuVersion ? 'GET, PATCH' : productEdit ? 'PATCH, DELETE' : confirmation || productLink || productStatus || importedCompletion || lossReview || lossBatch || dishVersions ? 'POST' : route === 'produtos' || route === 'entradas' || route === 'pratos' || lossRegistration || menu ? 'GET, POST' : 'GET';
+  const allow = menuVersion || menuDishes ? 'GET, PATCH' : productEdit ? 'PATCH, DELETE' : confirmation || productLink || productStatus || importedCompletion || lossReview || lossBatch || dishVersions ? 'POST' : route === 'produtos' || route === 'entradas' || route === 'pratos' || lossRegistration || menu ? 'GET, POST' : 'GET';
   if (!allow.split(', ').includes(request.method)) return methodDenied(allow, request.method === 'HEAD');
   const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
   if (!token) throw new ApiError(401, 'UNAUTHORIZED', 'Informe uma sessão válida.');
@@ -101,6 +102,21 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
     if (params.size && (params.size !== 1 || !isStockId(version))) throw new ApiError(400, 'INVALID_QUERY', 'Versão inválida.');
     if (!session.repository.dishRecipe) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Ficha técnica indisponível.');
     return reply(await session.repository.dishRecipe(unit, dish, version));
+  }
+  if (menuDishes) {
+    if (!isStockId(menuDishes)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
+    const params = new URL(request.url).searchParams;
+    const operation = session.repository.menuMealDishes;
+    if (!operation) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Pratos da refeição indisponíveis.');
+    if (request.method === 'PATCH') {
+      if (params.size) throw new ApiError(400, 'INVALID_QUERY', 'Filtros inválidos.');
+      const change = await readJson(request);
+      if (!isMenuDishChange(change)) invalid();
+      return reply(await operation(unit, menuDishes, change));
+    }
+    const meal = Object.fromEntries(params);
+    if (params.size !== 2 || !isMenuMeal(meal)) throw new ApiError(400, 'INVALID_QUERY', 'Refeição inválida.');
+    return reply(await operation(unit, menuDishes, meal));
   }
   if (menuVersion || route === 'cardapios/rascunhos') {
     const params = new URL(request.url).searchParams;

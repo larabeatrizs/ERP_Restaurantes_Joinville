@@ -14,6 +14,7 @@ export interface StockRepository {
   menuDrafts?(unit: string, cursor?: string): Promise<import('@erp/contracts').MenuDraftPage>;
   menuDraft?(unit: string, version: string): Promise<import('@erp/contracts').MenuDraftDetail>;
   editMenuEstimates?(unit: string, version: string, changes: import('@erp/contracts').MenuEstimateChanges): Promise<import('@erp/contracts').MenuDraftDetail>;
+  menuMealDishes?(unit: string, version: string, input: import('@erp/contracts').MenuMeal | import('@erp/contracts').MenuDishChange): Promise<import('@erp/contracts').MenuMealDishes>;
   lossReport?(unit: string, query: import('@erp/contracts').StockLossReportQuery): Promise<import('@erp/contracts').StockLossReport>;
   registerLossBatch?(unit: string, input: import('@erp/contracts').StockLossBatchRegistration): Promise<{ ids: string[] }>;
   lossAttachment?(unit: string, id: string): Promise<import('@erp/contracts').StockLossAttachment>;
