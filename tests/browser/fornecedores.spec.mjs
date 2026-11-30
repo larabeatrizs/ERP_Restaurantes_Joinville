@@ -39,9 +39,10 @@ async function setup(page,{editable=true,lifecycle=true,rows=[row]}={}) {
 }
 test('fornecedor cria alfanumérico, zero/precisão, edita null e visualiza dados sem gravar novamente',async({page})=>{
  const state=await setup(page,{rows:[]});await page.getByRole('button',{name:'Incluir fornecedor',exact:true}).click();
- await page.getByLabel('Razão social *',{exact:true}).fill('Fornecedor UI');await page.getByLabel('CPF/CNPJ *',{exact:true}).fill('12.abc.345/01de-35');await page.getByLabel('Agricultura familiar *',{exact:true}).selectOption('SIM');await page.getByLabel('Prazo de entrega (dias)',{exact:true}).fill('0');await page.getByLabel('Pedido mínimo',{exact:true}).fill('0,000001');
- await page.getByLabel('Canal preferido',{exact:true}).selectOption('WHATSAPP');await page.getByRole('button',{name:'Salvar fornecedor',exact:true}).click();
- await expect(page.getByText('Fornecedor salvo com sucesso.',{exact:true})).toBeVisible();expect(state.writes[0].body).toMatchObject({agricultura_familiar:true,prazo_entrega_dias:0,pedido_minimo:'0.000001',canal_preferido:'WHATSAPP'});expect(state.writes[0].body).not.toHaveProperty('status');
+ for(const label of ['Nome fantasia','Agricultura familiar','Condição de pagamento','Canal preferido']) await expect(page.getByLabel(label)).toHaveCount(0);
+ await page.getByLabel('Razão social *',{exact:true}).fill('Fornecedor UI');await page.getByLabel('CPF/CNPJ *',{exact:true}).fill('12.abc.345/01de-35');await page.getByLabel('Prazo de entrega (dias)',{exact:true}).fill('0');await page.getByLabel('Pedido mínimo',{exact:true}).fill('0,000001');
+ await page.getByRole('button',{name:'Salvar fornecedor',exact:true}).click();
+ await expect(page.getByText('Fornecedor salvo com sucesso.',{exact:true})).toBeVisible();expect(state.writes[0].body).toMatchObject({agricultura_familiar:null,prazo_entrega_dias:0,pedido_minimo:'0.000001',canal_preferido:null,nome_fantasia:null,condicao_pagamento:null});expect(state.writes[0].body).not.toHaveProperty('status');
  await page.getByRole('button',{name:'Editar Fornecedor UI',exact:true}).click();await page.getByLabel('Pedido mínimo',{exact:true}).fill('');await page.getByRole('button',{name:'Salvar fornecedor',exact:true}).click();await expect(page.getByText('Fornecedor salvo com sucesso.',{exact:true})).toBeVisible();expect(state.writes.at(-1).body.pedido_minimo).toBeNull();
  await page.getByRole('button',{name:'Visualizar Fornecedor UI',exact:true}).click();await expect(page.getByLabel('Pedido mínimo',{exact:true})).toHaveValue('');await expect(page.getByLabel('Razão social *',{exact:true})).toBeDisabled();expect(state.writes).toHaveLength(2);
 });
@@ -54,10 +55,10 @@ test('ciclo de vida confirma e exclusão vinculada é explicada; consulta não r
  const state=await setup(page);page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'Inativar Fornecedor teste',exact:true}).click();expect(state.writes).toHaveLength(0);
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Inativar Fornecedor teste',exact:true}).click();await expect(page.getByText('Nenhum fornecedor encontrado.',{exact:true})).toBeVisible();await page.getByRole('combobox',{name:'Status',exact:true}).selectOption('INATIVO');page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Excluir Fornecedor teste',exact:true}).click();await expect(page.getByText('Nenhum fornecedor encontrado.',{exact:true})).toBeVisible();expect(state.writes.at(-1).method).toBe('DELETE');
 });
-test('consulta mostra agricultura não informada, respeita vínculos e cabe em 360/768/1280',async({page})=>{
+test('consulta respeita vínculos e cabe em 360/768/1280',async({page})=>{
  await setup(page,{editable:false,lifecycle:false,rows:[{...row,agricultura_familiar:null,pode_excluir:false}]});await expect(page.getByRole('button',{name:'Incluir fornecedor',exact:true})).toBeDisabled();await expect(page.getByRole('button',{name:'Editar Fornecedor teste',exact:true})).toBeDisabled();await expect(page.getByRole('button',{name:'Excluir Fornecedor teste',exact:true})).toBeDisabled();await expect(page.getByText('Possui vínculos; exclusão bloqueada.',{exact:true})).toBeVisible();
  for(const width of [360,768,1280]){await page.setViewportSize({width,height:900});await expect(page.locator('html')).toHaveJSProperty('scrollWidth',width);}
- await page.getByRole('button',{name:'Visualizar Fornecedor teste',exact:true}).click();await expect(page.getByLabel('Agricultura familiar *',{exact:true})).toHaveValue('');await expect(page.getByText('Agricultura familiar ainda não informada neste cadastro anterior.',{exact:false})).toBeVisible();await expect(page.getByRole('button',{name:'Salvar fornecedor',exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Visualizar Fornecedor teste',exact:true}).click();await expect(page.getByLabel('Agricultura familiar')).toHaveCount(0);await expect(page.getByRole('button',{name:'Salvar fornecedor',exact:true})).toHaveCount(0);
 });
 test('exportação respeita busca/ordem e permite consulta sem escrita',async({page})=>{
  const state=await setup(page,{editable:false,lifecycle:false});await page.getByLabel('Buscar fornecedor',{exact:true}).fill('Fornecedor');await page.getByRole('combobox',{name:'Ordenação',exact:true}).selectOption('desc');await page.getByRole('button',{name:'Buscar',exact:true}).click();

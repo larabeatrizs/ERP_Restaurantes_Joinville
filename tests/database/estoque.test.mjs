@@ -168,7 +168,7 @@ async function supplier(action,data={},unit=1,client=db){return (await client.qu
 async function supplierRejects(action,data,code='PT422',unit=1){await db.exec('savepoint supplier_error');await assert.rejects(()=>supplier(action,data,unit),{code});await db.exec('rollback to savepoint supplier_error');}
 test('fornecedor: exemplo RFB/máscara, null/zero/precisão e compatibilidade de campos anteriores',async()=>actor(1,async()=>{
  const previous=(await supplier('listar',{q:'sintético',status:'ATIVO',ordem:'asc',offset:0})).fornecedores[0];assert.equal(previous.agricultura_familiar,null);
- let s=(await supplier('criar',supplierInput({cnpj_cpf:'12.abc.345/01de-35'}))).fornecedor;assert.equal(s.cnpj_cpf,'12ABC34501DE35');assert.equal(s.pedido_minimo,'0.000001');assert.equal(s.prazo_entrega_dias,0);assert.equal(s.agricultura_familiar,false);
+ let s=(await supplier('criar',supplierInput({cnpj_cpf:'12.abc.345/01de-35',agricultura_familiar:null}))).fornecedor;assert.equal(s.cnpj_cpf,'12ABC34501DE35');assert.equal(s.pedido_minimo,'0.000001');assert.equal(s.prazo_entrega_dias,0);assert.equal(s.agricultura_familiar,null);
  s=(await supplier('editar',{...supplierInput({nome_fantasia:'Nome fantasia',pedido_minimo:null,prazo_entrega_dias:null,agricultura_familiar:true}),id:s.id,revisao:s.revisao})).fornecedor;assert.equal(s.revisao,'2');assert.equal(s.pedido_minimo,null);
  await supplierRejects('editar',{...supplierInput(),id:s.id,revisao:'1'},'PT412');await become(2);assert.equal((await supplier('listar',{q:'fantasia',status:'ATIVO',ordem:'asc',offset:0},2)).fornecedores[0].id,s.id);
 }));
@@ -176,7 +176,7 @@ test('fornecedor: unicidade de nome/documento e validação SQL sem coerção ou
  await supplier('criar',supplierInput({razao_social:'Fornecedor  Especial'}));
  await supplierRejects('criar',supplierInput({razao_social:'FORNECEDOR ESPECIAL',cnpj_cpf:'12345678909'}),'PT409');
  await supplierRejects('criar',supplierInput({razao_social:'Outro nome',cnpj_cpf:'12.abc.345/01de-35'}),'PT409');
- for(const extra of [{cnpj_cpf:'12ABC34501DE36'},{cnpj_cpf:'11111111111'},{agricultura_familiar:null},{agricultura_familiar:'false'},{prazo_entrega_dias:'0'},{prazo_entrega_dias:-1},{prazo_entrega_dias:2147483648},{pedido_minimo:1},{pedido_minimo:'-1'},{pedido_minimo:'0.0000001'},{canal_preferido:['EMAIL']},{email:'invalido'},{contato:''},{status:'INATIVO'}])await supplierRejects('criar',supplierInput(extra));
+ for(const extra of [{cnpj_cpf:'12ABC34501DE36'},{cnpj_cpf:'11111111111'},{agricultura_familiar:1},{agricultura_familiar:'false'},{prazo_entrega_dias:'0'},{prazo_entrega_dias:-1},{prazo_entrega_dias:2147483648},{pedido_minimo:1},{pedido_minimo:'-1'},{pedido_minimo:'0.0000001'},{canal_preferido:['EMAIL']},{email:'invalido'},{contato:''},{status:'INATIVO'}])await supplierRejects('criar',supplierInput(extra));
  assert.equal((await supplier('listar',{q:'',status:'ATIVO',ordem:'asc',offset:0})).total,2);
 }));
 test('fornecedor: I sem X, leitura sem escrita, unidade alheia e DML direto negados',async()=>actor(1,async()=>{

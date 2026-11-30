@@ -15,7 +15,7 @@ test('documento usa exemplo oficial RFB alfanumérico e preserva compatibilidade
 });
 test('fornecedor valida zero/null sem coerção e exige escolha explícita de agricultura familiar',()=>{
   assert.deepEqual(supplierErrors(input),{});
-  for(const extra of [{agricultura_familiar:null},{prazo_entrega_dias:'0'},{prazo_entrega_dias:-1},{prazo_entrega_dias:2147483648},{pedido_minimo:0},{pedido_minimo:'-1'},{pedido_minimo:'0.0000001'},{canal_preferido:['EMAIL']},{email:'x'},{razao_social:''},{nome_fantasia:''},{ator_id:'indevido'}])assert.ok(Object.keys(supplierErrors({...input,...extra})).length>0);
+  for(const extra of [{agricultura_familiar:1},{prazo_entrega_dias:'0'},{prazo_entrega_dias:-1},{prazo_entrega_dias:2147483648},{pedido_minimo:0},{pedido_minimo:'-1'},{pedido_minimo:'0.0000001'},{canal_preferido:['EMAIL']},{email:'x'},{razao_social:''},{nome_fantasia:''},{ator_id:'indevido'}])assert.ok(Object.keys(supplierErrors({...input,...extra})).length>0);
 });
 test('fornecedor HTTP valida payload, normaliza documento, preserva revisão e separa ciclo de vida',async()=>{
   const calls:unknown[][]=[];
@@ -28,7 +28,7 @@ test('fornecedor HTTP valida payload, normaliza documento, preserva revisão e s
   assert.equal((await request('', 'GET',undefined,false)).status,401);assert.equal(calls.length,0);
   assert.equal((await request('?q=abc&status=INATIVO&ordem=desc&offset=50')).status,200);
   assert.deepEqual(calls[1],['list','1',{q:'abc',status:'INATIVO',ordem:'desc',offset:50},false]);
-  for(const extra of [{pedido_minimo:1},{agricultura_familiar:null},{status:'INATIVO'}])assert.equal((await request('','POST',{...input,...extra})).status,422);
+  for(const extra of [{pedido_minimo:1},{agricultura_familiar:1},{status:'INATIVO'}])assert.equal((await request('','POST',{...input,...extra})).status,422);
   assert.equal((await request('','POST',{...input,cnpj_cpf:'12.abc.345/01de-35'})).status,201);
   assert.equal((calls.find(c=>c[0]==='save')?.[2] as SupplierInput).cnpj_cpf,input.cnpj_cpf);
   assert.equal((await request('/'+row.id,'PATCH',input)).status,422);

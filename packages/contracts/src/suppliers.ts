@@ -7,9 +7,9 @@ export type SupplierContactChannel = 'EMAIL' | 'WHATSAPP';
 export interface SupplierInput {
   razao_social:string; cnpj_cpf:string; nome_fantasia:string|null; contato:string|null; telefone:string|null; email:string|null;
   endereco:string|null; observacoes:string|null; tipo_fornecedor:string|null; condicao_pagamento:string|null;
-  prazo_entrega_dias:number|null; pedido_minimo:string|null; agricultura_familiar:boolean; canal_preferido:SupplierContactChannel|null;
+  prazo_entrega_dias:number|null; pedido_minimo:string|null; agricultura_familiar:boolean|null; canal_preferido:SupplierContactChannel|null;
 }
-export interface Supplier extends Omit<SupplierInput,'agricultura_familiar'> { agricultura_familiar:boolean|null; id:string; revisao:string; status:ActiveStatus; pode_excluir:boolean }
+export interface Supplier extends SupplierInput { id:string; revisao:string; status:ActiveStatus; pode_excluir:boolean }
 export interface SupplierQuery { q:string; status:ActiveStatus; ordem:'asc'|'desc'; offset:number }
 export interface SupplierList { fornecedores:Supplier[]; total:number; capacidades:{editar:boolean;ciclo_vida:boolean} }
 export const supplierFields = ['razao_social','cnpj_cpf',...Object.keys(supplierTextLimits),'prazo_entrega_dias','pedido_minimo','agricultura_familiar','canal_preferido'] as const;
@@ -36,7 +36,7 @@ export function supplierErrors(value:unknown):Record<string,string> {
   if(typeof value.email==='string'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.email))errors.email='Informe um email válido ou deixe vazio.';
   if(value.prazo_entrega_dias!==null&&(!Number.isInteger(value.prazo_entrega_dias)||(value.prazo_entrega_dias as number)<0||(value.prazo_entrega_dias as number)>2147483647))errors.prazo_entrega_dias='Informe dias inteiros não negativos ou deixe vazio.';
   if(value.pedido_minimo!==null&&!isStockDecimal(value.pedido_minimo))errors.pedido_minimo='Informe um valor não negativo com até seis casas decimais ou deixe vazio.';
-  if(typeof value.agricultura_familiar!=='boolean')errors.agricultura_familiar='Selecione Sim ou Não.';
+  if(value.agricultura_familiar!==null&&typeof value.agricultura_familiar!=='boolean')errors.agricultura_familiar='Informe uma opção válida.';
   if(value.canal_preferido!==null&&(typeof value.canal_preferido!=='string'||!['EMAIL','WHATSAPP'].includes(value.canal_preferido)))errors.canal_preferido='Selecione email, WhatsApp ou não informado.';
   return errors;
 }
@@ -44,8 +44,7 @@ export function isSupplierInput(value:unknown):value is SupplierInput { return O
 export function isSupplier(value:unknown):value is Supplier {
   if(!isRecord(value))return false;
   const fields=Object.fromEntries(supplierFields.map(key=>[key,value[key]]));
-  if(fields.agricultura_familiar===null)fields.agricultura_familiar=false;
-  return isSupplierInput(fields)&&(value.agricultura_familiar===null||typeof value.agricultura_familiar==='boolean')&&isStockId(value.id)&&isStockId(value.revisao)&&(value.status==='ATIVO'||value.status==='INATIVO')&&typeof value.pode_excluir==='boolean';
+  return isSupplierInput(fields)&&isStockId(value.id)&&isStockId(value.revisao)&&(value.status==='ATIVO'||value.status==='INATIVO')&&typeof value.pode_excluir==='boolean';
 }
 export function isSupplierList(value:unknown,limit=50):value is SupplierList { return isRecord(value)&&Array.isArray(value.fornecedores)&&value.fornecedores.length<=limit&&value.fornecedores.every(isSupplier)&&Number.isSafeInteger(value.total)&&(value.total as number)>=value.fornecedores.length&&isRecord(value.capacidades)&&typeof value.capacidades.editar==='boolean'&&typeof value.capacidades.ciclo_vida==='boolean'; }
 export function suppliersCsv(rows:Supplier[]):string {
