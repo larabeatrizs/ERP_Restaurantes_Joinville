@@ -152,15 +152,19 @@ export function DishRecipePanel({ api, unit, onDirty: reportDirty, onBusy }: {
     }
   }
 
-  const savedAction = !base && <div className="actions"><button type="button" disabled={locked || searching} aria-expanded={showSaved}
-    onClick={() => setShowSaved(value => !value)}>{showSaved ? 'Voltar ao cadastro' : 'Consultar fichas salvas'}</button></div>;
-  if (showSaved) return <>{savedAction}<DishSavedPanel api={api} unit={unit} onVersion={startVersion} /></>;
-  if (recipe) return <>{savedAction}<DishRecipeRead recipe={recipe} created
+  const modeActions = !base && <div className="actions" role="group" aria-label="Modo de fichas técnicas">
+    <button type="button" className={showSaved ? undefined : 'primary'} aria-pressed={!showSaved} disabled={locked || searching}
+      onClick={() => { if (recipe) reset(); setShowSaved(false); }}>Nova ficha técnica</button>
+    <button type="button" className={showSaved ? 'primary' : undefined} aria-pressed={showSaved} disabled={locked || searching}
+      onClick={() => setShowSaved(true)}>Consultar fichas salvas</button>
+  </div>;
+  if (showSaved) return <>{modeActions}<DishSavedPanel api={api} unit={unit} onVersion={startVersion} /></>;
+  if (recipe) return <>{modeActions}<DishRecipeRead recipe={recipe} created
     action={base ? 'Voltar à busca' : 'Novo prato'} onAction={base ? returnToSearch : () => reset()} /></>;
 
   const heading = base ? 'Nova versão da ficha técnica' : 'Nova ficha técnica';
   return <>
-    {savedAction}
+    {modeActions}
     {error && <p className="notice error" role="alert">{error}</p>}
     {base && <><DishRecipeRead recipe={base} action="Voltar à busca" onAction={locked || searching ? undefined : returnToSearch} />
       <p className="hint">Use a ficha acima como referência. Busque e adicione os insumos que entram na nova versão.
