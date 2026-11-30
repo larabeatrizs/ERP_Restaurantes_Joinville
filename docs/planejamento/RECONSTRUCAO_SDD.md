@@ -4,6 +4,19 @@
 
 **Continuidade em 23/11 — Entrega 1:** [RF-017](../fundacao/RF-017-EXTRATO-ESTOQUE.md) publicado com saldo após cada movimentação e [RF-022](../fundacao/RF-022-VALOR-ESTOQUE.md) com valor imobilizado por categoria e unidade. O [RF-027](../fundacao/RF-027-VENCIMENTOS.md) acrescenta a consulta de validade e valor em risco por lote.
 
+## Continuidade em 30/11/2026
+
+A prioridade é a [separação dos catálogos por unidade](../decisoes/DOM-003-CATALOGOS-POR-UNIDADE.md), antes de completar a carga inicial. Calendário das duas unidades, fichas versionadas e vínculos em cardápios rascunho foram publicados. A [ampliação operacional do ADMIN](../decisoes/DOM-004-ADMIN-OPERACIONAL.md) foi aplicada no staging. A consulta do ADMIN nas duas unidades foi verificada, e as jornadas administrativas e de cardápio ainda precisam das evidências aplicáveis de ponta a ponta.
+
+| Ordem | Recorte | Condição para avançar |
+| --- | --- | --- |
+| 1 | Catálogos por unidade (RF-002 a RF-005, RN-012, RNF-002) | Projetar chaves e referências por unidade. Integrar medidas, categorias, produtos e fornecedores com seus consumidores. Provar isolamento em busca, escrita, CSV, recebimentos e estoque, inclusive para uma conta vinculada às duas unidades. |
+| 2 | Fichas e prévia de importação (RF-005, RF-009, RF-036, CA-002/003) | Restringir pratos, versões e insumos à mesma unidade. Ensaiar a atribuição da prévia pelas referências de origem, RP1 para Bucarein e RP2 para Adhemar Garcia. Conferir contagens, histórico de conclusão e independência dos cadastros resultantes. |
+| 3 | Carga inicial e evidências D1 | Completar os cadastros que a responsável revisar, mantendo abertura de saldo como operação própria. Retomar as jornadas de estoque e a verificação dos critérios nas issues já abertas, incluindo a conciliação de retirada com refeições e o fechamento de período. |
+| 4 | Publicação de cardápio e previsão (RF-009, RF-010, RN-024, CA-004) | Validar no staging uma jornada autorizada de ficha e rascunho. Implementar a publicação preservando versões de ficha e calendário. Usar o cardápio publicado para verificar a previsão de insumos, incluindo quantidade por porção, refeições estimadas, fator de correção e margem. |
+
+Os passos 1 e 2 podem ser implementados em recortes revisáveis. A virada do catálogo no staging depende da compatibilidade entre banco, API e telas e da reconciliação dos dados existentes. A unicidade de notas fiscais entre unidades permanece uma regra de recebimento a esclarecer antes de qualquer alteração. A [issue de carga](https://github.com/larabeatrizs/ERP_Restaurantes_Joinville/issues/62) acompanha os dados de origem. Os novos recortes são uma proposta de sequência até que tenham issues vinculadas.
+
 ## Princípios inegociáveis
 
 **Continuidade da Entrega 1:** [estimativa atual do ERP completo](STATUS-2026-11-23.md), [perdas RF-015](../fundacao/RF-015-PERDAS.md) e [trava mensal RN-027](../fundacao/RN-027-TRAVA-PERIODO.md).
