@@ -160,8 +160,13 @@ test('pesquisa saldos e exporta somente o resultado da unidade selecionada',asyn
 });
 test('mostrar senha conserva valor e recuperação tem resposta neutra e retorno correto',async({page})=>{
   const state=await setup(page);
+  await expect(page.locator('.login-brand')).toHaveCSS('background-color', 'rgb(250, 247, 245)');
+  await expect(page.locator('.login > .login-form')).toHaveCSS('background-color', 'rgb(91, 15, 26)');
   const password=page.getByLabel('Senha',{exact:true}); await password.fill('abcdef1!');
-  await page.getByRole('button',{name:'Mostrar senha',exact:true}).click(); await expect(password).toHaveAttribute('type','text'); await expect(password).toHaveValue('abcdef1!');
+  const show=page.getByRole('button',{name:'Mostrar senha',exact:true});
+  await expect(show).toHaveText('');
+  await expect(show.locator('svg')).toBeVisible();
+  await show.press('Enter'); await expect(password).toHaveAttribute('type','text'); await expect(password).toHaveValue('abcdef1!');
   await page.getByRole('button',{name:'Ocultar senha',exact:true}).click(); await expect(password).toHaveAttribute('type','password');
   await page.getByRole('button',{name:'Esqueci minha senha',exact:true}).click();
   await page.getByLabel('E-mail de recuperação',{exact:true}).fill('desconhecido@example.invalid');
