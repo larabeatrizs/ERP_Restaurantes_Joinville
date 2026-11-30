@@ -47,6 +47,10 @@ function fixture(options: { authError?: Error; repositoryError?: Error } = {}) {
     async dishIngredients(unit, query) { collect('dishIngredients', unit, query); return { insumos: [] }; },
     async searchDishes(unit, query) { collect('searchDishes', unit, query); return { pratos: [], proximo: null }; },
     async createDishRecipe(unit, recipe) { collect('createDishRecipe', unit, recipe); return dishRecipe; },
+    async versionDishRecipe(unit, id, version) {
+      collect('versionDishRecipe', unit, id, version);
+      return { ...dishRecipe, id, versao_id: '93', numero: 2 };
+    },
     async dishRecipe(unit, id, version) { collect('dishRecipe', unit, id, version); return dishRecipe; },
     async menuDrafts(unit, cursor) { collect('menuDrafts', unit, cursor); return { rascunhos: [], proximo: null }; },
     async menuDraft(unit, version) {
@@ -121,6 +125,21 @@ test('RF-005 valida busca, gravação e número de versão da ficha', async () =
     { name: 'createDishRecipe', args: ['1', input] },
     { name: 'dishRecipe', args: ['1', '91', '1'] },
   ]);
+});
+
+test('RF-005 cria versão seguinte sem aceitar alterações na identidade do prato', async () => {
+  const { app, calls } = fixture();
+  const path = '/pratos/91/versoes';
+  const payload = { numero: '1', chave: key, rendimento_porcoes: 100,
+    itens: [{ produto_id: product.id, quantidade_receita: '12', custo_indireto: false }] };
+  assert.equal((await app.fetch(new Request(base + path, { method: 'POST' }))).status, 401);
+  assert.equal((await app.fetch(request(path, 'GET'))).status, 405);
+  assert.equal((await app.fetch(request(path, 'POST', { ...payload, numero: 1 }))).status, 422);
+  assert.equal((await app.fetch(request(path, 'POST', { ...payload, descricao: 'Outro prato' }))).status, 422);
+  const response = await app.fetch(request(path, 'POST', payload));
+  assert.equal(response.status, 201);
+  assert.equal((await response.json() as { numero: number }).numero, 2);
+  assert.deepEqual(calls, [{ name: 'versionDishRecipe', args: ['1', '91', payload] }]);
 });
 
 test('RF-009 consulta página e detalhe de rascunhos com identificadores exatos', async () => {

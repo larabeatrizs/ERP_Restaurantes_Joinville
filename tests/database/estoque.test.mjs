@@ -574,14 +574,31 @@ test('RF-005 cadastra e consulta a primeira ficha com porção exata e reenvio s
   const changed = { ...request, rendimento_porcoes: 200 };
   await sqlRejects(`select erp.prato_ficha_web(1,'criar','${JSON.stringify(changed)}')`, 'PT409');
   await sqlRejects(`select erp.prato_ficha_web(2,'ler','{"id":"${created.id}"}')`, 'PT404');
+  const v2 = { id: created.id, numero: '1', chave: key(981), rendimento_porcoes: 100,
+    itens: [{ ...request.itens[0], quantidade_receita: '12' }] };
+  const second = await operate('versionar', v2);
+  assert.equal(second.numero, 2);
+  assert.equal(second.id, created.id);
+  assert.notEqual(second.versao_id, created.versao_id);
+  assert.equal(second.itens[0].quantidade_porcao, '0.120000000000');
+  assert.deepEqual(await operate('ler', { id: created.id, numero: '1' }), created);
+  const stale = { ...v2, chave: key(982) };
+  await sqlRejects(`select erp.prato_ficha_web(1,'versionar','${JSON.stringify(stale)}')`, 'PT412');
+  const third = await operate('versionar', { ...stale, numero: '2', rendimento_porcoes: 200 });
+  assert.equal(third.numero, 3);
+  assert.deepEqual(await operate('versionar', v2), second);
+  assert.deepEqual(await operate('ler', { id: created.id }), third);
   await db.exec('reset role');
   assert.equal((await db.query('select count(*)::int as total from erp.prato')).rows[0].total, 1);
   assert.equal((await db.query("select count(*)::int as total from erp.auditoria_estoque where acao='prato_criar'")).rows[0].total, 1);
+  const audit = (await db.query("select antes->>'numero' as anterior,depois->>'numero' as novo from erp.auditoria_estoque where acao='prato_versionar' order by id")).rows;
+  assert.deepEqual(audit, [{ anterior: '1', novo: '2' }, { anterior: '2', novo: '3' }]);
   await db.query('update erp.produto set unidade_medida_id=2 where id=$1', [product.id]);
   await become(3);
   assert.deepEqual(await operate('ler', { id: created.id, numero: '1' }), created);
+  await sqlRejects(`select erp.prato_ficha_web(1,'versionar','${JSON.stringify(v2)}')`, 'PT403');
   const listed = { pratos: [{ id: created.id, descricao: created.descricao, tipo_prato: 'PROTEINA',
-    status: 'ATIVO', numero: 1, rendimento_porcoes: 100 }], proximo: null };
+    status: 'ATIVO', numero: 3, rendimento_porcoes: 200 }], proximo: null };
   assert.deepEqual(await operate('listar', { q: 'FRANGO', tipo: 'PROTEINA' }), listed);
   assert.deepEqual(await operate('listar', { q: 'estrogonofe' }), listed);
   assert.deepEqual(await operate('listar', { q: '', tipo: 'SALADA' }), { pratos: [], proximo: null });

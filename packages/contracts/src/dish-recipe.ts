@@ -22,6 +22,9 @@ export interface DishRecipeInput {
   descricao: string; tipo_prato: DishType; rendimento_porcoes: number; chave: string; itens: DishIngredientInput[];
   peso_porcao_g?: string; unidade_porcao?: string; porcoes_por_unidade_compra?: string; modo_preparo?: string; kcal_porcao?: string;
 }
+export interface DishRecipeVersionInput extends Omit<DishRecipeInput, 'descricao' | 'tipo_prato'> {
+  numero: string;
+}
 export interface DishRecipe {
   id: string; descricao: string; tipo_prato: DishType; status: 'ATIVO' | 'INATIVO';
   versao_id: string; numero: number; rendimento_porcoes: number;
@@ -52,14 +55,22 @@ function optional(value: Record<string, unknown>, absent: unknown) {
 function ingredient(value: Record<string, unknown>) {
   return isStockId(value.produto_id) && positive(value.quantidade_receita) && typeof value.custo_indireto === 'boolean';
 }
-export function isDishRecipeInput(value: unknown): value is DishRecipeInput {
-  return isRecord(value) && hasExactFields(value, [...required, 'chave', 'itens'], extras) && header(value) && optional(value, undefined)
+function isRecipePayload(value: Record<string, unknown>): boolean {
+  return integer(value.rendimento_porcoes) && optional(value, undefined)
     && typeof value.chave === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.chave)
     && Array.isArray(value.itens) && value.itens.length >= 1 && value.itens.length <= 100
     && value.itens.every(row => isRecord(row) && hasExactFields(row, itemFields, ['fator_correcao', 'observacao'])
       && ingredient(row) && (row.fator_correcao === undefined || positive(row.fator_correcao))
       && (row.observacao === undefined || isText(row.observacao, 2000)))
     && new Set(value.itens.map(row => row.produto_id)).size === value.itens.length;
+}
+export function isDishRecipeInput(value: unknown): value is DishRecipeInput {
+  return isRecord(value) && hasExactFields(value, [...required, 'chave', 'itens'], extras)
+    && header(value) && isRecipePayload(value);
+}
+export function isDishRecipeVersionInput(value: unknown): value is DishRecipeVersionInput {
+  return isRecord(value) && hasExactFields(value, ['numero', 'rendimento_porcoes', 'chave', 'itens'], extras)
+    && isStockId(value.numero) && BigInt(value.numero) < 2147483647n && isRecipePayload(value);
 }
 export function isDishRecipe(value: unknown): value is DishRecipe {
   return isRecord(value) && hasExactFields(value, [...required, ...extras, 'id', 'versao_id', 'numero', 'status', 'itens'])

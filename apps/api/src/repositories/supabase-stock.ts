@@ -138,6 +138,14 @@ export function createSupabaseStockSession(env: StockRuntimeEnv, token: string, 
       if (error || !data.user || data.user.is_anonymous || data.user.aud !== 'authenticated') throw new ApiError(401, 'UNAUTHORIZED', 'Sessão inválida ou expirada.');
     },
     repository: {
+      async versionDishRecipe(unit, id, input) {
+        const response = await client.schema('erp').rpc('prato_ficha_web', { p_unidade: unit, p_acao: 'versionar', p_dados: { ...input, id } });
+        if (response.error?.code === 'PT412') throw new ApiError(412, 'PRECONDITION_FAILED', 'A ficha técnica mudou. Consulte a versão mais recente.');
+        translate(response.error, response.status);
+        const result = response.data;
+        if (!isDishRecipe(result) || result.id !== id || BigInt(result.numero) !== BigInt(input.numero) + 1n) unavailable();
+        return result;
+      },
       async searchDishes(unit, query) {
         const result = await operation(unit, 'listar', query, 'prato_ficha_web');
         if (!isDishSearchPage(result, query)) unavailable();
