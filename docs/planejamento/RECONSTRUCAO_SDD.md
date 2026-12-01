@@ -4,6 +4,12 @@
 
 **Continuidade em 23/11 — Entrega 1:** [RF-017](../fundacao/RF-017-EXTRATO-ESTOQUE.md) publicado com saldo após cada movimentação e [RF-022](../fundacao/RF-022-VALOR-ESTOQUE.md) com valor imobilizado por categoria e unidade. O [RF-027](../fundacao/RF-027-VENCIMENTOS.md) acrescenta a consulta de validade e valor em risco por lote.
 
+## Continuidade em 01/12/2026
+
+A [primeira publicação de cardápio](https://github.com/larabeatrizs/ERP_Restaurantes_Joinville/pull/128) está no staging. O recorte inicial de RF-010 consulta a necessidade teórica por produto e medida da versão publicada, com a ficha vinculada, o fator registrado na ficha e margem inicial de 5%. A API é somente leitura e exige vínculo ativo com a unidade. O caso do CA-004 é exercitado no banco com os 26,25 kg de frango esperados.
+
+A tela de seleção dos cardápios publicados, o detalhe por dia e prato, a margem por categoria, os saldos e déficits, os alertas ao publicar e a exportação continuam no escopo de RF-010 e RF-009. A carga inicial segue dependente da revisão dos cadastros.
+
 ## Continuidade em 30/11/2026
 
 A prioridade é a [separação dos catálogos por unidade](../decisoes/DOM-003-CATALOGOS-POR-UNIDADE.md), antes de completar a carga inicial. Calendário das duas unidades, fichas versionadas e vínculos em cardápios rascunho foram publicados. A [ampliação operacional do ADMIN](../decisoes/DOM-004-ADMIN-OPERACIONAL.md) foi aplicada no staging. A consulta do ADMIN nas duas unidades foi verificada, e as jornadas administrativas e de cardápio ainda precisam das evidências aplicáveis de ponta a ponta.
