@@ -14,6 +14,20 @@ export interface MenuDraftDetail extends MenuDraftSummary { revisao: string; ref
 export interface MenuDraftPage { rascunhos: MenuDraftSummary[]; proximo: string | null }
 export interface MenuPublicationInput { revisao: string; motivo: string }
 export interface MenuPublication { versao_id: string; revisao: string }
+export interface MenuForecast {
+  versao_id: string;
+  margem_percentual: '5';
+  insumos: { produto_id: string; produto: string; medida_id: string; medida: string; necessidade: string }[];
+}
+
+export function isMenuForecast(value: unknown, version: string): value is MenuForecast {
+  return isRecord(value) && hasExactFields(value, ['versao_id','margem_percentual','insumos'])
+    && value.versao_id === version && value.margem_percentual === '5' && Array.isArray(value.insumos)
+    && value.insumos.every(row => isRecord(row) && hasExactFields(row, ['produto_id','produto','medida_id','medida','necessidade'])
+      && isStockId(row.produto_id) && isStockId(row.medida_id)
+      && typeof row.produto === 'string' && typeof row.medida === 'string'
+      && typeof row.necessidade === 'string' && /^\d+\.\d{6}$/.test(row.necessidade));
+}
 
 export function isMenuPublicationInput(value: unknown): value is MenuPublicationInput {
   return isRecord(value) && hasExactFields(value, ['revisao','motivo'])

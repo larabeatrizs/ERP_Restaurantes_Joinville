@@ -58,6 +58,7 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   const menuVersion = /^cardapios\/rascunhos\/([^/]+)$/.exec(route)?.[1];
   const menuDishes = /^cardapios\/rascunhos\/([^/]+)\/pratos$/.exec(route)?.[1];
   const menuPublication = /^cardapios\/rascunhos\/([^/]+)\/publicar$/.exec(route)?.[1];
+  const menuForecast = /^cardapios\/publicados\/([^/]+)\/previsao$/.exec(route)?.[1];
   const stockPeriod = route === 'estoque/periodo';
   const dish = /^pratos\/([^/]+)$/.exec(route)?.[1];
   const dishVersions = /^pratos\/([^/]+)\/versoes$/.exec(route)?.[1];
@@ -69,6 +70,12 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   const session = factory(env, token);
   await session.authenticate();
   const service = new StockService(session.repository);
+  if (menuForecast) {
+    if (!isStockId(menuForecast)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
+    if (new URL(request.url).searchParams.size) throw new ApiError(400, 'INVALID_QUERY', 'Filtros inválidos.');
+    if (!session.repository.menuForecast) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Previsão indisponível.');
+    return reply(await session.repository.menuForecast(unit, menuForecast));
+  }
   if (menuPublication) {
     if (!isStockId(menuPublication)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
     if (new URL(request.url).search) throw new ApiError(400, 'INVALID_QUERY', 'Filtros inválidos.');

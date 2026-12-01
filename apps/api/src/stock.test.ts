@@ -59,6 +59,7 @@ function fixture(options: { authError?: Error; repositoryError?: Error } = {}) {
     async dishRecipe(unit, id, version) { collect('dishRecipe', unit, id, version); return dishRecipe; },
     async menuDrafts(unit, cursor) { collect('menuDrafts', unit, cursor); return { rascunhos: [], proximo: null }; },
     async publishMenu(unit, version, input) { collect('publishMenu', unit, version, input); return { versao_id: version, revisao: '2' }; },
+    async menuForecast(unit, version) { collect('menuForecast', unit, version); return { versao_id: version, margem_percentual: '5', insumos: [] }; },
     async menuDraft(unit, version) {
       collect('menuDraft', unit, version);
       return { cardapio_id: '1', versao_id: version, inicio: '2026-11-26', fim: '2026-11-28', tipo_periodo: 'SEMANAL', revisao: '1', refeicoes: [] };
@@ -188,6 +189,18 @@ test('RF-009 publica somente com revisão e justificativa na unidade autenticada
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { versao_id: product.id, revisao: '2' });
   assert.deepEqual(calls, [{ name: 'publishMenu', args: ['1', product.id, input] }]);
+});
+
+test('RF-010 consulta a previsão por versão publicada e unidade autenticada', async () => {
+  const { app, calls } = fixture();
+  const path = '/cardapios/publicados/' + product.id + '/previsao';
+  assert.equal((await app.fetch(new Request(base + path))).status, 401);
+  assert.equal((await app.fetch(request(path + '?margem=10'))).status, 400);
+  assert.equal((await app.fetch(request(path, 'POST', {}))).status, 405);
+  const response = await app.fetch(request(path));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { versao_id: product.id, margem_percentual: '5', insumos: [] });
+  assert.deepEqual(calls, [{ name: 'menuForecast', args: ['1', product.id] }]);
 });
 
 test('RN-027 encaminha somente a competência e os dados da transição autenticada', async () => {
