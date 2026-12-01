@@ -33,9 +33,11 @@ test('RF-010 exibe a previsão publicada e limpa a consulta ao mudar de unidade'
       return route.fulfill({ json: { publicados: unit === a ? [saved] : [], proximo: null } });
     }
     expect(url.pathname).toBe(`/api/unidades/${a}/cardapios/publicados/${version}/previsao`);
+    expect(url.search).toBe('?saldo=1');
     if (++attempts === 1) return route.fulfill({ status: 503, json: { error: { code: 'TEST' } } });
     return route.fulfill({ json: { versao_id: version, margem_percentual: '5',
-      insumos: [{ produto_id: '2', produto: 'Peito de frango', medida_id: '3', medida: 'kg', necessidade: '26.250000' }] } });
+      insumos: [{ produto_id: '2', produto: 'Peito de frango', medida_id: '3', medida: 'kg', necessidade: '26.250000',
+        categoria: 'Alimentos', saldo_atual: '25.000000', estoque_minimo: '10.000000' }] } });
   });
   await page.getByRole('link', { name: 'Cardápios', exact: true }).click();
   await page.getByRole('button', { name: 'Previsão de insumos' }).click();
@@ -45,6 +47,8 @@ test('RF-010 exibe a previsão publicada e limpa a consulta ao mudar de unidade'
   await expect(page.getByText('Margem de 5%', { exact: false })).toBeVisible();
   const row = page.getByRole('row').filter({ hasText: 'Peito de frango' });
   await expect(row.getByRole('cell', { name: '26,25', exact: true })).toBeVisible();
+  await expect(row.getByRole('cell', { name: '25', exact: true })).toBeVisible();
+  await expect(row.getByRole('cell', { name: 'Saldo atual insuficiente' })).toBeVisible();
   await page.getByRole('combobox', { name: 'Unidade', exact: true }).selectOption(b);
   await page.getByRole('button', { name: 'Previsão de insumos' }).click();
   await expect(page.getByText('Nenhum cardápio publicado nesta unidade.')).toBeVisible();

@@ -21,13 +21,39 @@ export interface MenuForecast {
   insumos: { produto_id: string; produto: string; medida_id: string; medida: string; necessidade: string }[];
 }
 
-export function isMenuForecast(value: unknown, version: string): value is MenuForecast {
+export interface MenuForecastWithStock extends MenuForecast {
+  insumos: (MenuForecast['insumos'][number] & {
+    categoria: string; saldo_atual: string | null; estoque_minimo: string | null;
+  })[];
+}
+
+function isForecastEnvelope(value: unknown, version: string): value is Omit<MenuForecast, 'insumos'> & { insumos: unknown[] } {
   return isRecord(value) && hasExactFields(value, ['versao_id','margem_percentual','insumos'])
-    && value.versao_id === version && value.margem_percentual === '5' && Array.isArray(value.insumos)
-    && value.insumos.every(row => isRecord(row) && hasExactFields(row, ['produto_id','produto','medida_id','medida','necessidade'])
-      && isStockId(row.produto_id) && isStockId(row.medida_id)
-      && typeof row.produto === 'string' && typeof row.medida === 'string'
-      && typeof row.necessidade === 'string' && /^\d+\.\d{6}$/.test(row.necessidade));
+    && value.versao_id === version && value.margem_percentual === '5' && Array.isArray(value.insumos);
+}
+
+function isForecastQuantity(value: unknown): value is string {
+  return typeof value === 'string' && /^\d+\.\d{6}$/.test(value);
+}
+
+function isForecastRow(value: unknown): value is MenuForecast['insumos'][number] {
+  return isRecord(value) && hasExactFields(value, ['produto_id','produto','medida_id','medida','necessidade'])
+    && isStockId(value.produto_id) && isStockId(value.medida_id)
+    && typeof value.produto === 'string' && typeof value.medida === 'string' && isForecastQuantity(value.necessidade);
+}
+
+export function isMenuForecast(value: unknown, version: string): value is MenuForecast {
+  return isForecastEnvelope(value, version) && value.insumos.every(isForecastRow);
+}
+
+export function isMenuForecastWithStock(value: unknown, version: string): value is MenuForecastWithStock {
+  return isForecastEnvelope(value, version) && value.insumos.every(row => {
+    if (!isRecord(row)) return false;
+    const { categoria, saldo_atual, estoque_minimo, ...base } = row;
+    return isForecastRow(base) && typeof categoria === 'string'
+      && (saldo_atual === null || isForecastQuantity(saldo_atual))
+      && (estoque_minimo === null || (saldo_atual !== null && isForecastQuantity(estoque_minimo)));
+  });
 }
 
 export function isMenuPublicationInput(value: unknown): value is MenuPublicationInput {

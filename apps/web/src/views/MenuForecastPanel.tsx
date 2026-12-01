@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { MenuDraftSummary, MenuForecast, PublishedMenuPage } from '@erp/contracts';
+import type { MenuDraftSummary, MenuForecastWithStock, PublishedMenuPage } from '@erp/contracts';
 import { RequestError } from '../services/api.ts';
 import type { StockApi } from '../services/stock-api.ts';
 import { Skeleton } from './Skeleton.tsx';
@@ -15,11 +15,19 @@ function quantityLabel(value: string) {
   return BigInt(whole).toLocaleString('pt-BR') + (decimals ? `,${decimals}` : '');
 }
 
+function stockCoverage(row: MenuForecastWithStock['insumos'][number]) {
+  if (row.saldo_atual === null) return <span className="muted">Medida diferente da usada no estoque</span>;
+  const toMillionths = (value: string) => BigInt(value.replace('.', ''));
+  return toMillionths(row.saldo_atual) < toMillionths(row.necessidade)
+    ? <span className="error">Saldo atual insuficiente</span>
+    : 'Saldo atual cobre a previsão';
+}
+
 export function MenuForecastPanel({ api, unit }: { api: StockApi; unit: string }) {
   const [cursors, setCursors] = useState<string[]>([]);
   const [selected, setSelected] = useState<MenuDraftSummary>();
   const [page, setPage] = useState<PublishedMenuPage>();
-  const [forecast, setForecast] = useState<MenuForecast>();
+  const [forecast, setForecast] = useState<MenuForecastWithStock>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -56,11 +64,17 @@ export function MenuForecastPanel({ api, unit }: { api: StockApi; unit: string }
       <button type="button" onClick={() => { prepareRead(); setRetry(value => value + 1); }}>Tentar novamente</button></>}
     {!loading && !error && (selected ? forecast && <>
       <p>Cardápio #{selected.cardapio_id} · {periodLabel(selected)} · Margem de {forecast.margem_percentual}%</p>
+      {!!forecast.insumos.length && <p className="hint">O saldo atual considera os lotes válidos hoje na unidade.</p>}
       {forecast.insumos.length ? <div className="table-wrap" role="region" aria-label="Necessidade de insumos" tabIndex={0}>
         <table>
-          <thead><tr><th scope="col">Produto</th><th scope="col">Unidade de medida</th><th scope="col">Necessidade prevista</th></tr></thead>
+          <thead><tr><th scope="col">Produto</th><th scope="col">Categoria</th><th scope="col">Medida</th>
+            <th scope="col">Necessidade prevista</th><th scope="col">Saldo atual</th><th scope="col">Estoque mínimo</th><th scope="col">Cobertura hoje</th></tr></thead>
           <tbody>{forecast.insumos.map(row => <tr key={`${row.produto_id}:${row.medida_id}`}>
-            <td>{row.produto}</td><td>{row.medida}</td><td>{quantityLabel(row.necessidade)}</td>
+            <td>{row.produto}</td><td>{row.categoria}</td><td>{row.medida}</td>
+            <td className="numeric">{quantityLabel(row.necessidade)}</td>
+            <td className="numeric">{row.saldo_atual === null ? '—' : quantityLabel(row.saldo_atual)}</td>
+            <td className="numeric">{row.estoque_minimo === null ? '—' : quantityLabel(row.estoque_minimo)}</td>
+            <td>{stockCoverage(row)}</td>
           </tr>)}</tbody>
         </table>
       </div> : <p>Nenhum insumo vinculado às refeições deste cardápio.</p>}
