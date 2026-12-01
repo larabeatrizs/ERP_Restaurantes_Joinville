@@ -764,12 +764,22 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   await db.query("update erp.prato set status='INATIVO' where id=$1", [dish]);
   await become(7);
   const forecast = (unit = 1, version = first.id) => `select erp.cardapio_previsao_insumos(${unit},${version}) as resultado`;
+  const publishedMenus = (unit = 1, cursor = 'null') =>
+    `select erp.cardapio_listar_publicados(${unit},${cursor}) as resultado`;
+  assert.deepEqual((await db.query(publishedMenus())).rows[0].resultado, { publicados: [], proximo: null });
   await sqlRejects(forecast(), 'PT404');
   const receipt = (await db.query(publish())).rows[0].resultado;
   assert.deepEqual(receipt, { versao_id: first.id, revisao: '4' });
   assert.deepEqual((await db.query(publish())).rows[0].resultado, receipt);
   await sqlRejects(publish(second.id, { ...publication, revisao: '1' }), 'PT409');
   await sqlRejects(forecast(2), 'PT404');
+  await sqlRejects(publishedMenus(2), 'PT404');
+  await sqlRejects(publishedMenus(1, 0), 'PT422');
+  assert.deepEqual((await db.query(publishedMenus())).rows[0].resultado, {
+    publicados: [{ cardapio_id: menu, versao_id: first.id, inicio: '2026-11-01', fim: '2026-11-30', tipo_periodo: 'MENSAL' }],
+    proximo: null,
+  });
+  assert.deepEqual((await db.query(publishedMenus(1, first.id))).rows[0].resultado, { publicados: [], proximo: null });
   const projected = (await db.query(forecast())).rows[0].resultado;
   assert.equal(projected.versao_id, first.id);
   assert.equal(projected.margem_percentual, '5');

@@ -15,12 +15,28 @@ import { isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuGrade, isM
 import type { MenuDishChange, MenuDraft, MenuDraftDetail, MenuDraftPage, MenuDraftResult, MenuEstimateChanges, MenuGrade, MenuMeal, MenuMealDishes, MenuPeriod } from '@erp/contracts';
 import { isMenuPublication } from '@erp/contracts';
 import type { MenuPublicationInput } from '@erp/contracts';
+import { isMenuForecast, isPublishedMenuPage } from '@erp/contracts';
 import { isDishIngredients, isDishRecipe, isDishSearchPage } from '@erp/contracts';
 import type { DishIngredientOption, DishRecipe, DishRecipeInput, DishRecipeVersionInput, DishSearchPage, DishSearchQuery } from '@erp/contracts';
 import type { StockLossBatchRegistration } from '@erp/contracts';
 import type { StockLossReviewState, StockLossPanel, StockLossRegistration, StockLossRegistrationContext } from '@erp/contracts';
 
 export class StockApi {
+  async publishedMenus(unit: string, cursor?: string) {
+    if (cursor !== undefined && !isStockId(cursor)) throw new RequestError(400);
+    const query = cursor ? `?${new URLSearchParams({ antes: cursor })}` : '';
+    const data = await this.request(unit, `/cardapios/publicados${query}`);
+    if (!isPublishedMenuPage(data, cursor)) throw new RequestError(503);
+    return data;
+  }
+
+  async menuForecast(unit: string, version: string) {
+    if (!isStockId(version)) throw new RequestError(400);
+    const data = await this.request(unit, `/cardapios/publicados/${version}/previsao`);
+    if (!isMenuForecast(data, version)) throw new RequestError(503);
+    return data;
+  }
+
   async publishMenu(unit: string, version: string, input: MenuPublicationInput) {
     if (!isStockId(version)) throw new RequestError(400);
     const data = await this.request(unit, `/cardapios/rascunhos/${version}/publicar`, input);

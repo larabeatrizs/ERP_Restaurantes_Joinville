@@ -12,6 +12,7 @@ export interface MenuDraftResult { cardapio_id: string; versao_id: string }
 export interface MenuDraftSummary extends MenuPeriod, MenuDraftResult {}
 export interface MenuDraftDetail extends MenuDraftSummary { revisao: string; refeicoes: MenuDraft['refeicoes'] }
 export interface MenuDraftPage { rascunhos: MenuDraftSummary[]; proximo: string | null }
+export interface PublishedMenuPage { publicados: MenuDraftSummary[]; proximo: string | null }
 export interface MenuPublicationInput { revisao: string; motivo: string }
 export interface MenuPublication { versao_id: string; revisao: string }
 export interface MenuForecast {
@@ -133,12 +134,21 @@ export function isMenuEstimateChanges(value: unknown): value is MenuEstimateChan
 }
 
 export function isMenuDraftPage(value: unknown, cursor?: string): value is MenuDraftPage {
-  if (!isRecord(value) || !hasExactFields(value, ['rascunhos', 'proximo']) || !Array.isArray(value.rascunhos)
-    || value.rascunhos.length > 25) return false;
+  return isRecord(value) && hasExactFields(value, ['rascunhos', 'proximo'])
+    && isMenuPage(value.rascunhos, value.proximo, cursor);
+}
+
+export function isPublishedMenuPage(value: unknown, cursor?: string): value is PublishedMenuPage {
+  return isRecord(value) && hasExactFields(value, ['publicados', 'proximo'])
+    && isMenuPage(value.publicados, value.proximo, cursor);
+}
+
+function isMenuPage(rows: unknown, next: unknown, cursor?: string): boolean {
+  if (!Array.isArray(rows) || rows.length > 25) return false;
   let last = cursor;
-  for (const row of value.rascunhos) {
+  for (const row of rows) {
     if (!isMenuDraftSummary(row) || (last && BigInt(row.versao_id) >= BigInt(last))) return false;
     last = row.versao_id;
   }
-  return value.proximo === null || (value.rascunhos.length === 25 && value.proximo === last);
+  return next === null || (rows.length === 25 && next === last);
 }

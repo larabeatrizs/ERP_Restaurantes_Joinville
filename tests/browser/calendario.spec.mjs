@@ -21,6 +21,36 @@ async function setup(page,options={}){
  await page.goto('/');await page.getByLabel('Nome de usuário',{exact:true}).fill('teste');await page.getByLabel('Senha',{exact:true}).fill('senha-ficticia');await page.getByRole('button',{name:'Entrar',exact:true}).click();await page.getByLabel('Unidade de acesso',{exact:true}).selectOption(a);await page.getByRole('button',{name:'Acessar unidade',exact:true}).click();await page.getByRole('navigation',{name:'Principal'}).getByRole('link',{name:'Calendário e refeições',exact:true}).click();return state;
 }
 async function reviewSave(page,reason='Funcionamento sintético aprovado'){await page.getByRole('button',{name:'Revisar calendário',exact:true}).click();const d=page.getByRole('dialog');await d.getByLabel('Motivo da alteração *',{exact:true}).fill(reason);await d.getByRole('button',{name:'Salvar calendário',exact:true}).click();}
+test('RF-010 exibe a previsão publicada e limpa a consulta ao mudar de unidade', async ({ page }) => {
+  await setup(page);
+  const version = '9007199254740999';
+  const saved = { inicio: '2026-11-23', fim: '2026-11-29', tipo_periodo: 'SEMANAL', cardapio_id: '34', versao_id: version };
+  let attempts = 0;
+  await page.route(/\/cardapios\/publicados(?:\/|$)/, route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/publicados')) {
+      const unit = url.pathname.split('/')[3];
+      return route.fulfill({ json: { publicados: unit === a ? [saved] : [], proximo: null } });
+    }
+    expect(url.pathname).toBe(`/api/unidades/${a}/cardapios/publicados/${version}/previsao`);
+    if (++attempts === 1) return route.fulfill({ status: 503, json: { error: { code: 'TEST' } } });
+    return route.fulfill({ json: { versao_id: version, margem_percentual: '5',
+      insumos: [{ produto_id: '2', produto: 'Peito de frango', medida_id: '3', medida: 'kg', necessidade: '26.250000' }] } });
+  });
+  await page.getByRole('link', { name: 'Cardápios', exact: true }).click();
+  await page.getByRole('button', { name: 'Previsão de insumos' }).click();
+  await page.getByRole('button', { name: 'Ver previsão do cardápio #34' }).click();
+  await expect(page.getByRole('alert')).toContainText('Não foi possível concluir a consulta.');
+  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect(page.getByText('Margem de 5%', { exact: false })).toBeVisible();
+  const row = page.getByRole('row').filter({ hasText: 'Peito de frango' });
+  await expect(row.getByRole('cell', { name: '26,25', exact: true })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Unidade', exact: true }).selectOption(b);
+  await page.getByRole('button', { name: 'Previsão de insumos' }).click();
+  await expect(page.getByText('Nenhum cardápio publicado nesta unidade.')).toBeVisible();
+  await expect(row).toHaveCount(0);
+});
+
 test('RF-005 cadastra e versiona fichas com reenvio, histórico e proteção contra edição desatualizada', async ({ page }) => {
   await setup(page);
   const writes = [];
