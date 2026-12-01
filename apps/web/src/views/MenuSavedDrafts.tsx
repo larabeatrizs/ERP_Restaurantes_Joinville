@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { isMenuEstimateChanges } from '@erp/contracts';
+import { isMenuEstimateChanges, isMenuPublicationInput } from '@erp/contracts';
 import type { MenuDraftDetail, MenuDraftPage, MenuMeal } from '@erp/contracts';
 import { RequestError } from '../services/api.ts';
 import type { StockApi } from '../services/stock-api.ts';
@@ -28,6 +28,7 @@ export function MenuSavedDrafts({ api, unit, onDirty, onBusy }: {
   const [saved, setSaved] = useState('');
   const [saving, setSaving] = useState(false);
   const [dishMeal, setDishMeal] = useState<MenuMeal>();
+  const [publicationReason, setPublicationReason] = useState<string>();
   const cursor = cursors.at(-1);
 
   useEffect(() => {
@@ -49,6 +50,7 @@ export function MenuSavedDrafts({ api, unit, onDirty, onBusy }: {
   }
 
   function cancelEdit() {
+    setPublicationReason(undefined);
     setEstimates(undefined);
     setGrade(undefined);
     setSaveError('');
@@ -124,14 +126,48 @@ export function MenuSavedDrafts({ api, unit, onDirty, onBusy }: {
     }
   }
 
+  async function publish(event: FormEvent) {
+    event.preventDefault();
+    if (!detail || publicationReason === undefined || saving) return;
+    const input = { revisao: detail.revisao, motivo: publicationReason.trim() };
+    if (!isMenuPublicationInput(input)) {
+      setSaveError('Informe uma justificativa de 3 a 500 caracteres.');
+      return;
+    }
+    setSaving(true);
+    onBusy(true);
+    setSaveError('');
+    try {
+      await api.publishMenu(unit, detail.versao_id, input);
+      cancelEdit();
+      setSaved('Cardápio publicado.');
+      prepareRead();
+      setVersion(undefined);
+      setDetail(undefined);
+    } catch (err) {
+      const status = err instanceof RequestError ? err.status : undefined;
+      const messages: Record<number, string> = {
+        409: 'Já existe uma versão publicada deste cardápio.',
+        412: 'Outra sessão alterou o rascunho. Abra-o novamente para revisar as mudanças.',
+        422: 'Revise as refeições indisponíveis no calendário da unidade.'
+      };
+      setSaveError(messages[status ?? 0] ?? 'Não foi possível confirmar a publicação. Tente novamente.');
+    } finally {
+      setSaving(false);
+      onBusy(false);
+    }
+  }
+
   return <section className="card" aria-label="Rascunhos salvos">
     <div className="section-heading">
       <h2>{version ? 'Rascunho salvo' : 'Rascunhos salvos'}</h2>
       {version && !dishMeal && <button type="button" disabled={saving} onClick={() => {
+        if (publicationReason && !window.confirm('Descartar a justificativa de publicação?')) return;
         if (estimates && !window.confirm('Descartar as estimativas ainda não salvas?')) return;
         cancelEdit(); setSaved(''); prepareRead(); setVersion(undefined); setDetail(undefined);
       }}>Voltar aos rascunhos</button>}
     </div>
+    {saved && <p role="status" className="notice">{saved}</p>}
     {loading && <Skeleton label="Consultando rascunhos…" />}
     {error && <><p role="alert" className="notice error">{error}</p><button type="button"
       onClick={() => { prepareRead(); setReload(value => value + 1); }}>Tentar novamente</button></>}
@@ -142,7 +178,6 @@ export function MenuSavedDrafts({ api, unit, onDirty, onBusy }: {
         onBusy={onBusy} onClose={() => {
           setDishMeal(undefined); prepareRead(); setReload(value => value + 1);
         }} /> : <>
-      {saved && <p role="status" className="notice">{saved}</p>}
       {saveError && <p role="alert" className="notice error">{saveError}</p>}
       {!editableMeals.length && <p>Nenhuma refeição disponível para exibir.</p>}
         <form onSubmit={event => void saveEstimates(event)}>
@@ -172,7 +207,7 @@ export function MenuSavedDrafts({ api, unit, onDirty, onBusy }: {
                     setEstimates({ ...estimates, [key]: event.target.value });
                     onDirty(true);
                   }} /> : !grade && 'estimadas' in row ? String(row.estimadas) : '—'}</td>
-              {!estimates && <td><button type="button" disabled={saving}
+              {!estimates && <td><button type="button" disabled={saving || publicationReason !== undefined}
                 aria-label={`Pratos de ${mealLabels[row.tipo_refeicao]} em ${dateLabel(row.data)}`}
                 onClick={() => {
                   setSaveError(''); setSaved('');
@@ -189,12 +224,28 @@ export function MenuSavedDrafts({ api, unit, onDirty, onBusy }: {
                 cancelEdit(); prepareRead(); setReload(value => value + 1);
               }}>Recarregar versão</button>}
               <button className="primary" disabled={saving}>{saving ? 'Salvando…' : grade ? 'Salvar refeições' : 'Salvar estimativas'}</button>
-            </> : <>
+            </> : publicationReason === undefined && <>
               {!!detail.refeicoes.length && <button type="button" disabled={saving} onClick={() => beginEdit(detail)}>Editar estimativas</button>}
               <button type="button" disabled={saving} onClick={() => void loadGrade(detail)}>{saving ? 'Consultando calendário…' : 'Incluir ou remover refeições'}</button>
+              {!!detail.refeicoes.length && <button className="primary" type="button" disabled={saving} onClick={() => {
+                setSaved(''); setSaveError(''); setPublicationReason('');
+              }}>Publicar cardápio</button>}
             </>}
           </div>
         </form>
+        {publicationReason !== undefined && <form onSubmit={event => void publish(event)}>
+          <label>Justificativa da publicação
+            <textarea value={publicationReason} minLength={3} maxLength={500} required disabled={saving}
+              onChange={event => {
+                setPublicationReason(event.target.value);
+                onDirty(!!event.target.value);
+              }} />
+          </label>
+          <div className="actions footer-actions">
+            <button type="button" disabled={saving} onClick={cancelEdit}>Cancelar publicação</button>
+            <button className="primary" disabled={saving}>{saving ? 'Publicando…' : 'Confirmar publicação'}</button>
+          </div>
+        </form>}
       </>}
     </> : page && <>
       {!page.rascunhos.length ? <p>Nenhum rascunho nesta página.</p> :
@@ -202,7 +253,7 @@ export function MenuSavedDrafts({ api, unit, onDirty, onBusy }: {
           <table><thead><tr><th>Período</th><th>Tipo</th><th>Ações</th></tr></thead>
             <tbody>{page.rascunhos.map(row => <tr key={row.versao_id}>
               <td>{dateLabel(row.inicio)} a {dateLabel(row.fim)}</td><td>{periodLabels[row.tipo_periodo]}</td>
-              <td><button type="button" onClick={() => { prepareRead(); setVersion(row.versao_id); }}>Abrir rascunho #{row.cardapio_id}</button></td>
+              <td><button type="button" onClick={() => { setSaved(''); prepareRead(); setVersion(row.versao_id); }}>Abrir rascunho #{row.cardapio_id}</button></td>
             </tr>)}</tbody></table>
         </div>}
       {(cursors.length > 0 || page.proximo) && <div className="actions footer-actions">
