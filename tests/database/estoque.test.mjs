@@ -616,6 +616,28 @@ test('RF-005 cadastra e consulta a primeira ficha com porção exata e reenvio s
   await sqlRejects("select erp.prato_ficha_web(2,'listar','{\"q\":\"\"}')", 'PT404');
 }));
 
+test('RF-005 limita busca, leitura e versões ao contexto escolhido por uma conta de duas unidades', async () => actor(1, async () => {
+  const a = await create({ descricao: 'Frango A' });
+  await become(2);
+  const b = (await rpc('produto_salvar', productB({ descricao: 'Frango B' }), 2)).produto;
+  await db.exec('reset role');
+  await db.query('insert into erp.usuario_unidade values ($1,2)', [uid(7)]);
+  await become(7);
+  const operar = async (unit, action, body) => (await db.query(
+    'select erp.prato_ficha_web($1,$2,$3::jsonb) as result', [unit, action, JSON.stringify(body)],
+  )).rows[0].result;
+  const request = { descricao: 'Frango assado', tipo_prato: 'PROTEINA', rendimento_porcoes: 10, chave: key(992),
+    itens: [{ produto_id: a.id, quantidade_receita: '1', custo_indireto: false }] };
+  const first = await operar(1, 'criar', request);
+  assert.deepEqual(await operar(2, 'listar', { q: 'Frango' }), { pratos: [], proximo: null });
+  await sqlRejects(`select erp.prato_ficha_web(2,'ler','{"id":"${first.id}"}')`, 'PT404');
+  const version = { id: first.id, numero: '1', chave: key(993), rendimento_porcoes: 10, itens: request.itens };
+  await sqlRejects(`select erp.prato_ficha_web(2,'versionar','${JSON.stringify(version)}')`, 'PT404');
+  const second = await operar(2, 'criar', { ...request, itens: [{ ...request.itens[0], produto_id: b.id }] });
+  assert.notEqual(second.id, first.id);
+  assert.deepEqual((await operar(2, 'listar', { q: 'Frango' })).pratos.map(row => row.id), [second.id]);
+}));
+
 test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardápio', async () => actor(7, async () => {
   await sqlRejects('select * from erp.cardapio_refeicao', '42501');
   await db.exec('reset role');
@@ -649,20 +671,34 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   await db.exec('reset role');
   const packagingCategory = (await db.query("insert into erp.categoria(unidade_id,descricao,tipo_item) values(1,'Embalagens','DESCARTAVEL') returning id::text")).rows[0].id;
   await db.query('update erp.produto set categoria_id=$1 where id=$2', [packagingCategory, packaging.id]);
-  const dish = (await db.query("insert into erp.prato(descricao,tipo_prato) values('Estrogonofe','PROTEINA') returning id::text")).rows[0].id;
+  const dish = (await db.query("insert into erp.prato(unidade_id,descricao,tipo_prato) values(1,'Estrogonofe','PROTEINA') returning id::text")).rows[0].id;
   const recipe = async number => (await db.query(
-    'insert into erp.prato_versao(prato_id,numero,rendimento_porcoes,criado_por) values($1,$2,100,$3) returning id::text',
+    'insert into erp.prato_versao(unidade_id,prato_id,numero,rendimento_porcoes,criado_por) values(1,$1,$2,100,$3) returning id::text',
     [dish, number, uid(7)],
   )).rows[0].id;
   const original = await recipe(1);
   const later = await recipe(2);
   const meal = (await db.query('select id::text from erp.cardapio_refeicao where cardapio_dia_id=$1', [firstDay])).rows[0].id;
   await sqlRejects(`insert into erp.cardapio_prato values(1,${meal},${original},1,null,null,null)`, '23514');
-  await db.query('insert into erp.prato_item(prato_versao_id,produto_id,quantidade_receita,fator_correcao,custo_indireto) values($1,$3,10,1,false),($2,$3,12,1,false)',
+  await db.query('insert into erp.prato_item(unidade_id,prato_versao_id,produto_id,quantidade_receita,fator_correcao,custo_indireto) values(1,$1,$3,10,1,false),(1,$2,$3,12,1,false)',
     [original, later, food.id]);
-  await sqlRejects(`insert into erp.prato_item values(${later},${packaging.id},1,1,false,null)`, '23514');
-  await db.query('insert into erp.prato_item values($1,$2,1,1,true,null)', [later, packaging.id]);
+  await sqlRejects(`insert into erp.prato_item(prato_versao_id,produto_id,quantidade_receita,fator_correcao,custo_indireto,observacao,unidade_id) values(${later},${packaging.id},1,1,false,null,1)`, '23514');
+  await db.query('insert into erp.prato_item(prato_versao_id,produto_id,quantidade_receita,fator_correcao,custo_indireto,observacao,unidade_id) values($1,$2,1,1,true,null,1)', [later, packaging.id]);
   await sqlRejects(`insert into erp.cardapio_prato values(2,${meal},${original},1,null,null,null)`, '23503');
+  const otherMeal = (await db.query(`
+    with menu as (
+      insert into erp.cardapio(unidade_id,inicio,fim,tipo_periodo)
+      values(2,'2026-11-01','2026-11-30','MENSAL') returning id
+    ), versao as (
+      insert into erp.cardapio_versao(unidade_id,cardapio_id,numero,nutricionista_id)
+      select 2,id,1,$1 from menu returning id,cardapio_id
+    ), dia as (
+      insert into erp.cardapio_dia(unidade_id,cardapio_id,cardapio_versao_id,periodo_inicio,periodo_fim,data)
+      select 2,cardapio_id,id,'2026-11-01','2026-11-30','2026-11-25' from versao returning id
+    )
+    insert into erp.cardapio_refeicao(unidade_id,cardapio_dia_id,tipo_refeicao,estimadas)
+    select 2,id,'ALMOCO',200 from dia returning id::text`, [uid(7)])).rows[0].id;
+  await sqlRejects(`insert into erp.cardapio_prato values(2,${otherMeal},${original},1,null,null,null)`, '23503');
   await db.exec(`insert into erp.calendario_unidade(unidade_id,atende_feriados) values(1,false);
     insert into erp.calendario_semanal values(1,3);
     insert into erp.refeicao_habilitada(unidade_id,tipo,inicio,fim) values(1,'ALMOCO','11:00','14:00')`);
@@ -707,7 +743,7 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   await db.exec('reset role');
   assert.deepEqual((await db.query("select acao from erp.auditoria_estoque where acao in ('cardapio_adicionar_prato','cardapio_remover_prato') order by id")).rows,
     [{ acao: 'cardapio_adicionar_prato' }, { acao: 'cardapio_remover_prato' }]);
-  await sqlRejects(`insert into erp.prato_item values(${original},${packaging.id},1,1,true,null)`, '23514');
+  await sqlRejects(`insert into erp.prato_item(prato_versao_id,produto_id,quantidade_receita,fator_correcao,custo_indireto,observacao,unidade_id) values(${original},${packaging.id},1,1,true,null,1)`, '23514');
   await become(7);
   await sqlRejects('select * from erp.prato_versao', '42501');
 }));
@@ -1160,12 +1196,12 @@ test('RF-017 separa saldo por lote e aplica a data civil de São Paulo após cal
 }));
 
 async function imported(action,data,unit=1){return(await db.query('select erp.produto_importado_operacao($1,$2,$3::jsonb) result',[unit,action,JSON.stringify(data)])).rows[0].result;}
-async function importedSeed(){await db.exec('reset role');const r=await db.query("insert into erp_private.produto_importado(chave,descricao,origens,criado_por) values('arroz importado','Arroz importado','[{\"arquivo\":\"fixture.xlsx\"}]',$1) returning id::text",[uid(1)]);await become(1);return r.rows[0].id;}
+async function importedSeed(){await db.exec('reset role');const r=await db.query("insert into erp_private.produto_importado(unidade_id,chave,descricao,origens,criado_por) values(1,'arroz importado','Arroz importado','[{\"arquivo\":\"fixture.xlsx\"}]',$1) returning id::text",[uid(1)]);await become(1);return r.rows[0].id;}
 async function importedReject(action,data,code,unit=1){await db.exec('savepoint imported_error');await assert.rejects(()=>imported(action,data,unit),{code});await db.exec('rollback to savepoint imported_error');}
 test('CARGA-002 conclusão atômica usa cadastro existente e replay não cria produto ou estoque novamente',async()=>actor(1,async()=>{
  const id=await importedSeed(),input=product({descricao:'Arroz importado'});const list=await imported('listar',{q:'ARRÓZ',offset:0});assert.equal(list.total,1);assert.equal(list.itens[0].id,id);
  const saved=await imported('concluir',{id,produto:input});assert.equal((await imported('listar',{q:'',offset:0})).total,0);assert.deepEqual(await imported('concluir',{id,produto:input}),saved);
- await importedReject('concluir',{id,produto:{...input,descricao:'Outro'}},'PT409');await become(2);await importedReject('concluir',{id,produto:input},'PT409',2);await become(1);
+ await importedReject('concluir',{id,produto:{...input,descricao:'Outro'}},'PT409');await become(2);await importedReject('concluir',{id,produto:input},'PT404',2);await become(1);
  await db.exec('reset role');assert.equal((await db.query('select count(*)::int n from erp.produto')).rows[0].n,1);assert.equal((await db.query('select count(*)::int n from erp.movimento_estoque')).rows[0].n,0);assert.equal((await db.query("select estado from erp_private.produto_importado where id=$1",[id])).rows[0].estado,'CONCLUIDO');
 }));
 test('CARGA-002 nega leitura/escrita direta, perfis/unidades indevidos e reverte produto se conclusão falha',async()=>actor(1,async()=>{
@@ -1175,6 +1211,24 @@ test('CARGA-002 nega leitura/escrita direta, perfis/unidades indevidos e reverte
  await db.exec("reset role; create function erp_private.falhar_importado() returns trigger language plpgsql as $$ begin raise exception 'Falha induzida';end $$;create trigger falhar_importado before update on erp_private.produto_importado for each row execute function erp_private.falhar_importado()");await become(1);
  await importedReject('concluir',{id,produto:product({descricao:'Arroz importado'})},'P0001');await db.exec('reset role');assert.equal((await db.query('select count(*)::int n from erp.produto')).rows[0].n,0);assert.equal((await db.query('select count(*)::int n from erp.auditoria_estoque')).rows[0].n,0);assert.equal((await db.query('select estado from erp_private.produto_importado')).rows[0].estado,'PENDENTE');
 }));
+test('CARGA-002 conclui o mesmo nome em cada unidade sem expor origens cruzadas ou sem unidade', async () => actor(1, async () => {
+ const first = await importedSeed();
+ await db.exec('reset role');
+ await db.query('insert into erp.usuario_unidade values ($1,2)', [uid(1)]);
+ const {rows:[other]}=await db.query(`insert into erp_private.produto_importado(unidade_id,chave,descricao,origens,criado_por)
+   values(2,'arroz importado','Arroz importado','[{"aba":"RP2"}]',$1),
+   (null,'sem origem','Sem origem','[{"aba":"Indefinida"}]',$1) returning id::text`, [uid(1)]);
+ await become(1);
+ assert.deepEqual((await imported('listar',{q:'',offset:0},2)).itens.map(item=>item.id),[other.id]);
+ assert.deepEqual((await imported('listar',{q:'',offset:0},1)).itens.map(item=>item.id),[first]);
+ const input = productB({descricao:'Arroz importado'});
+ await importedReject('concluir',{id:first,produto:input},'PT404',2);
+ const a = await imported('concluir',{id:first,produto:product({descricao:'Arroz importado'})});
+ assert.equal((await imported('listar',{q:'',offset:0},2)).total,1);
+ const b = await imported('concluir',{id:other.id,produto:input},2);
+ assert.notEqual(a.produto.id,b.produto.id);
+}));
+
 test('schema novo tem RLS, executor restrito e nenhum DML cliente ou USAGE auth', async () => {
   const rows = (await db.query("select relname,relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='erp' and c.relkind='r'")).rows;
   assert.equal(rows.length, 36); assert.ok(rows.every((r) => r.relrowsecurity));
