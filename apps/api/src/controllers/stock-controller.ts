@@ -1,5 +1,6 @@
 import { readJson } from './read-json.ts';
 import { isStockLossReportQuery } from '@erp/contracts';
+import { isStockPeriodChange, isStockPeriodMonth } from '@erp/contracts';
 import { isMenuDishChange, isMenuDraft, isMenuEstimateChanges, isMenuMeal, isMenuPeriod } from '@erp/contracts';
 import { isDishRecipeInput, isDishRecipeVersionInput, isDishSearchQuery } from '@erp/contracts';
 import { hasExactFields, isEntradaInput, isProductLinkInput, isProdutoInput, isRecord, isStockId, isText } from '@erp/contracts';
@@ -56,9 +57,10 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   const menu = route === 'cardapios/rascunho';
   const menuVersion = /^cardapios\/rascunhos\/([^/]+)$/.exec(route)?.[1];
   const menuDishes = /^cardapios\/rascunhos\/([^/]+)\/pratos$/.exec(route)?.[1];
+  const stockPeriod = route === 'estoque/periodo';
   const dish = /^pratos\/([^/]+)$/.exec(route)?.[1];
   const dishVersions = /^pratos\/([^/]+)\/versoes$/.exec(route)?.[1];
-  const allow = menuVersion || menuDishes ? 'GET, PATCH' : productEdit ? 'PATCH, DELETE' : confirmation || productLink || productStatus || importedCompletion || lossReview || lossBatch || dishVersions ? 'POST' : route === 'produtos' || route === 'entradas' || route === 'pratos' || lossRegistration || menu ? 'GET, POST' : 'GET';
+  const allow = menuVersion || menuDishes || stockPeriod ? 'GET, PATCH' : productEdit ? 'PATCH, DELETE' : confirmation || productLink || productStatus || importedCompletion || lossReview || lossBatch || dishVersions ? 'POST' : route === 'produtos' || route === 'entradas' || route === 'pratos' || lossRegistration || menu ? 'GET, POST' : 'GET';
   if (!allow.split(', ').includes(request.method)) return methodDenied(allow, request.method === 'HEAD');
   const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
   if (!token) throw new ApiError(401, 'UNAUTHORIZED', 'Informe uma sessão válida.');
@@ -66,6 +68,19 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   const session = factory(env, token);
   await session.authenticate();
   const service = new StockService(session.repository);
+  if (stockPeriod) {
+    const query = new URL(request.url).searchParams;
+    if (!session.repository.stockPeriod) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Período de estoque indisponível.');
+    if (request.method === 'PATCH') {
+      if (query.size !== 0) throw new ApiError(400, 'INVALID_QUERY', 'Filtros inválidos.');
+      const input = await readJson(request);
+      if (!isStockPeriodChange(input)) invalid();
+      return reply(await session.repository.stockPeriod(unit, input));
+    }
+    const mes = query.get('mes');
+    if (query.size !== 1 || !isStockPeriodMonth(mes)) throw new ApiError(400, 'INVALID_QUERY', 'Competência inválida.');
+    return reply(await session.repository.stockPeriod(unit, { mes }));
+  }
   if (dishVersions) {
     if (!isStockId(dishVersions)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
     if (new URL(request.url).search) throw new ApiError(400, 'INVALID_QUERY', 'Filtros inválidos.');

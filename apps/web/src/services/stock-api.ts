@@ -1,4 +1,6 @@
 import { isRecord, isPositiveBigint } from '@erp/contracts';
+import { isStockPeriod } from '@erp/contracts';
+import type { StockPeriodChange } from '@erp/contracts';
 import { isImportedProducts, isStockAlerts, isStockExpiry, isStockLedger } from '@erp/contracts';
 import type { ImportedProducts, StockAlerts, StockExpiry, StockLedger, StockLedgerQuery } from '@erp/contracts';
 import type { ProdutoInput, Product, EntradaInput, Receipt, StockContext, ProductList, ReceiptList, StockBalances } from '@erp/contracts';
@@ -17,6 +19,14 @@ import type { StockLossBatchRegistration } from '@erp/contracts';
 import type { StockLossReviewState, StockLossPanel, StockLossRegistration, StockLossRegistrationContext } from '@erp/contracts';
 
 export class StockApi {
+  async stockPeriod(unit: string, mes: string, change?: StockPeriodChange) {
+    const data = change
+      ? await this.request(unit, '/estoque/periodo', change, 'PATCH')
+      : await this.request(unit, `/estoque/periodo?${new URLSearchParams({ mes })}`);
+    if (!isStockPeriod(data, mes)) throw new RequestError(503);
+    return data;
+  }
+
   async searchDishes(unit: string, query: DishSearchQuery): Promise<DishSearchPage> {
     const search = new URLSearchParams({ ...query });
     const data = await this.request(unit, `/pratos?${search}`);

@@ -70,3 +70,4 @@ export * from './menu-draft.ts';
 export * from './dish-recipe.ts';
 export * from './stock-loss-configuration.ts';
 export * from './user-stock-period-access.ts';
+export * from './stock-period.ts';

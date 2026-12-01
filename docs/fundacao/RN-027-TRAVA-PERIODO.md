@@ -27,3 +27,9 @@ Os testes comprovam que a confirmação de um rascunho e uma nova retirada falha
 A responsável confirmou que a unidade deve resolver recebimentos em rascunho e perdas aguardando aprovação na competência antes de fechar. A transição de fechamento verifica os recebimentos em rascunho dentro da trava exclusiva e antes de registrar a mudança. A criação de um rascunho consulta a guarda mensal antes de gravar. Assim, uma criação concorrente espera pelo fechamento ou termina antes da consulta de pendências.
 
 O teste local cobre rascunho da competência, rascunho de outro mês, fechamento após confirmação e recusa de novo rascunho. O [registro pendente RF-015](RF-015-PERDAS.md) acrescenta a checagem de perdas aguardando aprovação sob a mesma trava. A função de fechamento permanece privada.
+
+## Consulta e transição pela aplicação
+
+A tela **Fechamento de estoque** consulta a competência na unidade selecionada. O mês sem evento aparece como Aberto. A rota GET `/api/unidades/:id/estoque/periodo?mes=AAAA-MM-01` retorna estado, revisão e as duas capacidades. A consulta exige vínculo e leitura de estoque ou concessão individual para o período. A rota PATCH recebe competência, estado solicitado, revisão e motivo. Ela chama a transição interna, que revalida autorização e pendências no banco sob as travas existentes.
+
+A interface pede confirmação e preserva o motivo quando a operação falha. Conflito exige nova consulta antes de tentar de novo. O cadastro de acessos continua no Configurador. A competência de uma unidade não modifica a das demais.

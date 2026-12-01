@@ -134,6 +134,36 @@ async function setup(page, options = {}) {
   return state;
 }
 async function navigate(page, name) { await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name, exact: true }).click(); }
+test('RN-027 consulta, fecha e reabre a competência com revisão e motivo', async ({page}) => {
+ const writes=[];
+ let saved={estado:'ABERTO',revisao:null,fechar:true,reabrir:true};
+ await setup(page);
+ await page.route('**/estoque/periodo**', route => {
+   const request=route.request();
+   if(request.method()==='PATCH'){
+     const input=request.postDataJSON();
+     writes.push(input);
+     saved={...saved,estado:input.estado,revisao:String(writes.length)};
+     return route.fulfill({json:{mes:input.mes,...saved}});
+   }
+   return route.fulfill({json:{mes:new URL(request.url()).searchParams.get('mes'),...saved}});
+ });
+ await navigate(page,'Fechamento de estoque');
+ await page.getByLabel('Competência').fill('2026-11');
+ await expect(page.getByText('Aberto',{exact:true})).toBeVisible();
+ await page.getByLabel('Motivo da alteração').fill('Fechamento de teste');
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Fechar mês',exact:true}).click();
+ await expect(page.getByRole('status')).toContainText('Mês fechado.');
+ await page.getByLabel('Motivo da alteração').fill('Reabertura de teste');
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Reabrir mês',exact:true}).click();
+ await expect(page.getByRole('status')).toContainText('Mês reaberto.');
+ expect(writes).toEqual([
+   {mes:'2026-11-01',estado:'FECHADO',revisao:null,motivo:'Fechamento de teste'},
+   {mes:'2026-11-01',estado:'REABERTO',revisao:'1',motivo:'Reabertura de teste'},
+ ]);
+});
 test('produto ciclo confirma/cancela inativação na unidade e exclui elegível com revisão',async({page})=>{
  const state=await setup(page,{capabilities:{produto_ciclo_vida:true}});await navigate(page,'Produtos');
  page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'Inativar Arroz branco',exact:true}).click();expect(state.writes).toHaveLength(0);
