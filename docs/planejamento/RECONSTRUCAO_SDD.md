@@ -8,7 +8,9 @@
 
 A [primeira publicação de cardápio](https://github.com/larabeatrizs/ERP_Restaurantes_Joinville/pull/128) está no staging. O recorte inicial de RF-010 consulta a necessidade teórica por produto e medida da versão publicada, com a ficha vinculada, o fator registrado na ficha e margem inicial de 5%. A API é somente leitura e exige vínculo ativo com a unidade. O caso do CA-004 é exercitado no banco com os 26,25 kg de frango esperados.
 
-A tela de seleção dos cardápios publicados, o detalhe por dia e prato, a margem por categoria, os saldos e déficits, os alertas ao publicar e a exportação continuam no escopo de RF-010 e RF-009. A carga inicial segue dependente da revisão dos cadastros.
+Em **Cardápios → Previsão de insumos**, a lista paginada consulta as versões publicadas da unidade e exibe produto, medida e necessidade teórica da versão escolhida. O cenário de navegador verifica nova tentativa após falha, exibição com vírgula decimal e troca de unidade.
+
+O detalhe por dia e prato, a margem por categoria, os saldos e déficits, os alertas ao publicar e a exportação continuam no escopo de RF-010 e RF-009. A carga inicial segue dependente da revisão dos cadastros.
 
 ## Continuidade em 30/11/2026
 

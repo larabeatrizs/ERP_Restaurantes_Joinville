@@ -149,7 +149,7 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
     if (params.size !== 2 || !isMenuMeal(meal)) throw new ApiError(400, 'INVALID_QUERY', 'Refeição inválida.');
     return reply(await operation(unit, menuDishes, meal));
   }
-  if (menuVersion || route === 'cardapios/rascunhos') {
+  if (menuVersion || route === 'cardapios/rascunhos' || route === 'cardapios/publicados') {
     const params = new URL(request.url).searchParams;
     if (menuVersion) {
       if (!isStockId(menuVersion)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
@@ -165,8 +165,9 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
     }
     const cursor = params.get('antes') ?? undefined;
     if (params.size && (params.size !== 1 || !isStockId(cursor))) throw new ApiError(400, 'INVALID_QUERY', 'Cursor inválido.');
-    if (!session.repository.menuDrafts) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Rascunhos indisponíveis.');
-    return reply(await session.repository.menuDrafts(unit, cursor));
+    const list = route === 'cardapios/publicados' ? session.repository.publishedMenus : session.repository.menuDrafts;
+    if (!list) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Consulta de cardápios indisponível.');
+    return reply(await list(unit, cursor));
   }
   if (menu) {
     const params = new URL(request.url).searchParams;

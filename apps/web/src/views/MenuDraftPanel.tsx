@@ -6,6 +6,7 @@ import { RequestError } from '../services/api.ts';
 import type { StockApi } from '../services/stock-api.ts';
 import { Skeleton } from './Skeleton.tsx';
 import { mealLabels as labels, MenuSavedDrafts } from './MenuSavedDrafts.tsx';
+import { MenuForecastPanel } from './MenuForecastPanel.tsx';
 const mealKey = (meal: MenuMeal) => `${meal.data}:${meal.tipo_refeicao}`;
 
 export function MenuDraftPanel({ api, unit, onDirty, onBusy }: {
@@ -20,6 +21,7 @@ export function MenuDraftPanel({ api, unit, onDirty, onBusy }: {
   const [pending, setPending] = useState<MenuDraft>();
   const [created, setCreated] = useState<MenuDraftResult>();
   const [showSaved, setShowSaved] = useState(false);
+  const [showForecast, setShowForecast] = useState(false);
   const [savedDirty, setSavedDirty] = useState(false);
   const [savedBusy, setSavedBusy] = useState(false);
   const [busy, setBusy] = useState<'grade' | 'save'>();
@@ -91,20 +93,25 @@ export function MenuDraftPanel({ api, unit, onDirty, onBusy }: {
 
   const samePeriod = selection?.period.inicio === period.inicio && selection.period.fim === period.fim
     && selection.period.tipo_periodo === period.tipo_periodo;
-  function toggleSaved() {
+  function changeView(view: 'draft' | 'saved' | 'forecast') {
     const dirty = showSaved ? savedDirty : Object.values(estimates).some(value => value.trim());
-    if (dirty && !window.confirm('Descartar as estimativas ainda não salvas?')) return;
+    if (dirty && !window.confirm('Descartar as alterações ainda não salvas?')) return;
     setSelection(undefined);
     setEstimates({});
     setSavedDirty(false);
     setError('');
     onDirty(false);
-    setShowSaved(value => !value);
+    setShowSaved(view === 'saved');
+    setShowForecast(view === 'forecast');
   }
   return <>
-    <div className="actions"><button type="button" disabled={locked || savedBusy} aria-expanded={showSaved}
-      onClick={toggleSaved}>{showSaved ? 'Ocultar rascunhos salvos' : 'Consultar rascunhos salvos'}</button></div>
-    {showSaved ? <MenuSavedDrafts api={api} unit={unit} onDirty={dirty => { setSavedDirty(dirty); onDirty(dirty); }}
+    <div className="actions">
+      <button type="button" disabled={locked || savedBusy} aria-expanded={showSaved} className={showSaved ? 'primary' : undefined}
+        onClick={() => changeView(showSaved ? 'draft' : 'saved')}>{showSaved ? 'Ocultar rascunhos salvos' : 'Consultar rascunhos salvos'}</button>
+      <button type="button" disabled={locked || savedBusy} aria-expanded={showForecast} className={showForecast ? 'primary' : undefined}
+        onClick={() => changeView(showForecast ? 'draft' : 'forecast')}>Previsão de insumos</button>
+    </div>
+    {showForecast ? <MenuForecastPanel api={api} unit={unit} /> : showSaved ? <MenuSavedDrafts api={api} unit={unit} onDirty={dirty => { setSavedDirty(dirty); onDirty(dirty); }}
       onBusy={saving => { setSavedBusy(saving); onBusy(saving); }} /> : <>
     <section className="card" aria-label="Período do cardápio">
       <form className="filters" onSubmit={event => void loadGrade(event)}>
