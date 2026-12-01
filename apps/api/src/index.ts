@@ -46,8 +46,8 @@ export function createApp(factory: SessionFactory = createSupabaseSession, stock
           const result = await configuration(isLossConfigurationChange(input) ? input : undefined);
           return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
         }
-        const withdrawal = /^\/api\/unidades\/([^/]+)\/requisicoes(?:\/([^/]+)\/conferencia)?$/.exec(path);
-        if(withdrawal?.[1])return await withdrawalController(request,env,withdrawal[1],withdrawal[2],withdrawalFactory);
+        const withdrawal = /^\/api\/unidades\/([^/]+)\/requisicoes(?:\/([^/]+)\/conferencia|\/itens\/([^/]+)\/conciliacao)?$/.exec(path);
+        if(withdrawal?.[1])return await withdrawalController(request,env,withdrawal[1],withdrawal[2],withdrawalFactory,withdrawal[3]);
         if (path === '/api/admin/usuarios' || /^\/api\/admin\/usuarios\/[a-f0-9-]{36}(?:\/(?:primeiro-acesso|situacao))?$/i.test(path)) {
           const allowed = path === '/api/admin/usuarios' ? ['GET','POST'] : path.endsWith('/primeiro-acesso') ? ['POST'] : ['GET','PATCH'];
           if (!allowed.includes(request.method)) return methodNotAllowed(allowed.join(', '), request.method === 'HEAD');
