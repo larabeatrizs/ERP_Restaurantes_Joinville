@@ -7,7 +7,7 @@ import { SettingsApi } from '../services/api.ts';
 import { StockApi } from '../services/stock-api.ts';
 import { StockPanel } from './StockPanel.tsx';
 
-export type WorkspacePage = 'inicio' | 'conta' | 'calendario' | 'cardapios' | 'pratos' | 'produtos' | 'recebimentos' | 'saldo' | 'categorias' | 'medidas' | 'fornecedores' | 'requisicoes' | 'perdas';
+export type WorkspacePage = 'inicio' | 'conta' | 'calendario' | 'cardapios' | 'pratos' | 'produtos' | 'recebimentos' | 'saldo' | 'categorias' | 'medidas' | 'fornecedores' | 'requisicoes' | 'perdas' | 'periodo';
 export const workspacePages: { key: WorkspacePage; label: string }[] = [
   { key: 'inicio', label: 'Início' },
   { key: 'calendario', label: 'Calendário e refeições' },
@@ -21,6 +21,7 @@ export const workspacePages: { key: WorkspacePage; label: string }[] = [
   { key: 'requisicoes', label: 'Requisições rápidas' },
   { key: 'saldo', label: 'Saldo' },
   { key: 'perdas', label: 'Perdas' },
+  { key: 'periodo', label: 'Fechamento de estoque' },
   { key: 'conta', label: 'Meu acesso' },
 ];
 

@@ -22,14 +22,15 @@ import { ReportPreview } from './ReportPreview.tsx';
 import { balanceReport, stockExpiryReport, stockLossReport, stockLossReportFilterLabels, stockMinimumReport, stockValueReport } from '../services/stock-reports.ts';
 import type { ConsultationReport } from '../services/stock-reports.ts';
 import { StockLedgerPanel } from './StockLedgerPanel.tsx';
+import { StockPeriodPanel } from './StockPeriodPanel.tsx';
 const CategoryPanel = lazy(() => import('./CategoryPanel.tsx').then(module => ({ default: module.CategoryPanel })));
 const MeasurePanel = lazy(() => import('./MeasurePanel.tsx').then(module => ({ default: module.MeasurePanel })));
 const SupplierPanel = lazy(() => import('./SupplierPanel.tsx').then(module => ({ default: module.SupplierPanel })));
 const CalendarPanel = lazy(() => import('./CalendarPanel.tsx').then(module => ({ default: module.CalendarPanel })));
 
 export type StockPageProps = { api: StockApi; unit: string; unitName?: string; context: StockContext; onDirty: (dirty: boolean) => void; onBusy: (busy: boolean) => void };
-const title = { calendario: 'Calendário e refeições', fornecedores: 'Fornecedores', medidas: 'Unidades de medida', inicio: 'Início', conta: 'Meu acesso', categorias: 'Categorias de produtos', produtos: 'Produtos e alimentos', recebimentos: 'Entrada de materiais', saldo: 'Saldo de estoque' };
-const subtitle = { calendario: 'Dias de funcionamento, refeições e datas especiais da unidade.', fornecedores: 'Mantenha os fornecedores da unidade selecionada.', medidas: 'Mantenha as medidas da unidade selecionada.', inicio: 'Resumo do estoque da sua unidade.', conta: 'Identificação e recuperação da sua senha.', categorias: 'Organize as categorias de produtos da unidade selecionada.', produtos: 'Cadastro do estoque seco, resfriado e congelado.', recebimentos: 'Registre o recebimento de uma nota fiscal.', saldo: 'Consulte os lotes e os locais da unidade selecionada.' };
+const title = { periodo: 'Fechamento de estoque', calendario: 'Calendário e refeições', fornecedores: 'Fornecedores', medidas: 'Unidades de medida', inicio: 'Início', conta: 'Meu acesso', categorias: 'Categorias de produtos', produtos: 'Produtos e alimentos', recebimentos: 'Entrada de materiais', saldo: 'Saldo de estoque' };
+const subtitle = { periodo: 'Consulte o estado mensal do estoque da unidade selecionada.', calendario: 'Dias de funcionamento, refeições e datas especiais da unidade.', fornecedores: 'Mantenha os fornecedores da unidade selecionada.', medidas: 'Mantenha as medidas da unidade selecionada.', inicio: 'Resumo do estoque da sua unidade.', conta: 'Identificação e recuperação da sua senha.', categorias: 'Organize as categorias de produtos da unidade selecionada.', produtos: 'Cadastro do estoque seco, resfriado e congelado.', recebimentos: 'Registre o recebimento de uma nota fiscal.', saldo: 'Consulte os lotes e os locais da unidade selecionada.' };
 
 export function StockPanel({ api, stock, categories, measures, suppliers, calendar, page, onNavigate, initialUnit, onUnitChange, onSignOut, userName }: {
   calendar: CalendarApi;
@@ -60,7 +61,7 @@ export function StockPanel({ api, stock, categories, measures, suppliers, calend
     let active = true;
     onUnitChange(unit);
     setContext(undefined); setLoading(true); setError('');
-    if (page === 'inicio' || page === 'conta' || page === 'calendario' || page === 'cardapios' || page === 'pratos' || page === 'requisicoes' || page === 'perdas') { setLoading(false); return; }
+    if (page === 'inicio' || page === 'conta' || page === 'calendario' || page === 'cardapios' || page === 'pratos' || page === 'requisicoes' || page === 'perdas' || page === 'periodo') { setLoading(false); return; }
     void stock.context(unit).then(data => { if (active) { setContext(data); setLoading(false); } })
       .catch(err => { if (active) { setError(stockError(err)); setLoading(false); } });
     return () => { active = false; };
@@ -95,6 +96,7 @@ export function StockPanel({ api, stock, categories, measures, suppliers, calend
       {unitsLoaded && !loading && units.some(item => item.id === unit) && page === 'inicio' && <HomePanel key={unit} api={stock} unit={unit} name={userName} onNavigate={onNavigate} />}
       {unitsLoaded && !loading && units.some(item => item.id === unit) && page === 'conta' && <AccountPanel name={userName} />}
       {unitsLoaded && !loading && units.some(item => item.id === unit) && page === 'requisicoes' && <WithdrawalPanel key={unit} api={stock} unit={unit} onDirty={setDirty} onBusy={setBusy} />}
+      {unitsLoaded && !loading && units.some(item => item.id === unit) && page === 'periodo' && <StockPeriodPanel key={unit} api={stock} unit={unit} onDirty={setDirty} onBusy={setBusy} />}
       {unitsLoaded && !loading && units.some(item => item.id === unit) && page === 'cardapios' && <MenuDraftPanel key={unit} api={stock} unit={unit} onDirty={setDirty} onBusy={setBusy} />}
       {unitsLoaded && !loading && units.some(item => item.id === unit) && page === 'pratos' && <DishRecipePanel key={unit} api={stock} unit={unit} onDirty={setDirty} onBusy={setBusy} />}
       {unitsLoaded && !loading && units.some(item => item.id === unit) && page === 'perdas' && (

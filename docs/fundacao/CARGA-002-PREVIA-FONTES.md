@@ -1,5 +1,7 @@
 # CARGA-002 — Nomes de produtos para completar
 
+**Continuidade em 01/12/2026:** a separação por unidade foi publicada no [PR #126](https://github.com/larabeatrizs/ERP_Restaurantes_Joinville/pull/126). A leitura posterior no staging confirmou **57 pendências de RP1 para Bucarein e 57 de RP2 para Adhemar Garcia**, com 114 referências preservadas. Ambas as unidades ainda tinham zero medidas, categorias, fornecedores, produtos e recebimentos na conferência. A conclusão depende da revisão dos dados de cadastro de cada produto e dos cadastros de referência na própria unidade. As verificações abaixo descrevem o recorte histórico anterior à separação.
+
 18/11/2026, continuidade da [issue #62](https://github.com/larabeatrizs/ERP_Restaurantes_Joinville/issues/62). RF-036/RF-003, RN-003/019/022. A responsável enviou dois XLSX e dois PDFs, autorizando adaptar abas. Após análise, determinou **pular quantidades mensais e preços, cadastrar os produtos e deixar os demais dados para preenchimento manual**. Confirmou RP1=Bucarein/RP2=Adhemar Garcia e referência 2026. Isso não aprova conversões ou correção automática de descrições inconsistentes.
 
 ## Recorte B e contrato antes da carga

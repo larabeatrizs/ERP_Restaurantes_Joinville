@@ -9,6 +9,7 @@ import { isStockLossAttachment, isStockLossBatchResult } from '@erp/contracts';
 import { isStockLossReport } from '@erp/contracts';
 import { isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuGrade, isMenuMealDishes } from '@erp/contracts';
 import { isDishIngredients, isDishRecipe, isDishSearchPage } from '@erp/contracts';
+import { isStockPeriod } from '@erp/contracts';
 
 function unavailable(): never { throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Serviço de estoque indisponível.'); }
 function catalogProduct(value: unknown): CatalogProduct {
@@ -178,6 +179,12 @@ export function createSupabaseStockSession(env: StockRuntimeEnv, token: string, 
         if (result.error?.code === 'PT412') throw new ApiError(412, 'PRECONDITION_FAILED', 'O rascunho mudou. Recarregue antes de salvar.');
         translate(result.error, result.status);
         if (!isMenuMealDishes(result.data)) unavailable();
+        return result.data;
+      },
+      async stockPeriod(unit, input) {
+        const result = await client.schema('erp').rpc('estoque_periodo_operacao', { p_unidade: unit, p_dados: input });
+        translate(result.error, result.status);
+        if (!isStockPeriod(result.data, input.mes)) unavailable();
         return result.data;
       },
       async menuDrafts(unit, cursor) {

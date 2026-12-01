@@ -1046,6 +1046,33 @@ test('RN-027 exige acesso explícito e preserva a trilha de fechamento e reabert
   ]);
 }));
 
+test('RN-027 consulta e transiciona o período pela operação autenticada', async () => actor(4, async () => {
+  const mes='2026-11-01';
+  const read=async (input, unit=1)=>(await db.query(
+    'select erp.estoque_periodo_operacao($1,$2::jsonb) as result',[unit,JSON.stringify(input)],
+  )).rows[0].result;
+  const close={mes,estado:'FECHADO',revisao:null,motivo:'Fechamento sintético'};
+  assert.deepEqual(await read({mes}),{mes,estado:'ABERTO',revisao:null,fechar:false,reabrir:false});
+  await sqlRejects(`select erp.estoque_periodo_operacao(1,'${JSON.stringify(close)}')`,'PT403');
+  await sqlRejects(`select erp.estoque_periodo_operacao(2,'{"mes":"${mes}"}')`,'PT404');
+  await db.exec('reset role');
+  await db.query('insert into erp_private.usuario_acesso_periodo values($1,1,true,true)',[uid(4)]);
+  await become(4);
+  const closed=await read(close);
+  assert.equal(closed.estado,'FECHADO');
+  assert.equal(closed.reabrir,false);
+  assert.deepEqual(await read({mes}),closed);
+  await sqlRejects(`select erp.estoque_periodo_operacao(1,'${JSON.stringify(close)}')`,'PT409');
+  const reopen={mes,estado:'REABERTO',revisao:closed.revisao,motivo:'Reabertura sintética'};
+  await sqlRejects(`select erp.estoque_periodo_operacao(1,'${JSON.stringify(reopen)}')`,'PT403');
+  await db.exec("reset role; insert into erp.perfil(codigo) values('GESTOR_CENTRAL')");
+  await db.query("update erp.usuario set perfil_id=(select id from erp.perfil where codigo='GESTOR_CENTRAL') where id=$1",[uid(4)]);
+  await become(4);
+  const reopened=await read(reopen);
+  assert.equal(reopened.estado,'REABERTO');
+  assert.equal(reopened.reabrir,true);
+}));
+
 test('RN-027 primeira gravação aguarda o fechamento e lê o estado após a trava', {
   skip: !process.env.DATABASE_STOCK_TEST_URL, timeout: 15000,
 }, async () => {

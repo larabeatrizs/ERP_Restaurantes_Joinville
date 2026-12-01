@@ -44,6 +44,11 @@ function fixture(options: { authError?: Error; repositoryError?: Error } = {}) {
     if (options.repositoryError) throw options.repositoryError;
   };
   const repository: StockRepository = {
+    async stockPeriod(unit, input) {
+      collect('stockPeriod', unit, input);
+      return { mes: input.mes, estado: 'estado' in input ? input.estado : 'ABERTO',
+        revisao: 'estado' in input ? '9' : null, fechar: true, reabrir: false };
+    },
     async dishIngredients(unit, query) { collect('dishIngredients', unit, query); return { insumos: [] }; },
     async searchDishes(unit, query) { collect('searchDishes', unit, query); return { pratos: [], proximo: null }; },
     async createDishRecipe(unit, recipe) { collect('createDishRecipe', unit, recipe); return dishRecipe; },
@@ -170,6 +175,21 @@ test('RF-009 exige revisão e aceita somente alterações de estimativas', async
   assert.equal((await app.fetch(request(path, 'PATCH', { ...changes, substituir: true }))).status, 200);
   assert.deepEqual(calls, [{ name: 'editMenuEstimates', args: ['1', product.id, changes] },
     { name: 'editMenuEstimates', args: ['1', product.id, { ...changes, substituir: true }] }]);
+});
+
+test('RN-027 encaminha somente a competência e os dados da transição autenticada', async () => {
+  const { app, calls } = fixture();
+  const path = '/estoque/periodo';
+  const mes = '2026-11-01';
+  const change = { mes, estado: 'FECHADO', revisao: null, motivo: 'Competência conferida' };
+  assert.equal((await app.fetch(new Request(base + path + '?mes=' + mes))).status, 401);
+  assert.equal((await app.fetch(request(path + '?mes=2026-11-02'))).status, 400);
+  assert.equal((await app.fetch(request(path + '?mes=' + mes + '&mes=' + mes))).status, 400);
+  assert.equal((await app.fetch(request(path, 'PATCH', { ...change, unidade_id: '2' }))).status, 422);
+  assert.equal((await app.fetch(request(path, 'PATCH', { ...change, estado: 'REABERTO' }))).status, 422);
+  assert.equal((await app.fetch(request(path + '?mes=' + mes))).status, 200);
+  assert.equal((await app.fetch(request(path, 'PATCH', change))).status, 200);
+  assert.deepEqual(calls, [{name:'stockPeriod',args:['1',{mes}]},{name:'stockPeriod',args:['1',change]}]);
 });
 
 test('RF-009 consulta e edita pratos de uma refeição usando revisão e IDs exatos', async () => {
