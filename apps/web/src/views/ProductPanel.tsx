@@ -9,7 +9,6 @@ import { productReport } from '../services/stock-reports.ts';
 import type { ConsultationReport } from '../services/stock-reports.ts';
 import { ReportPreview } from './ReportPreview.tsx';
 import { RequestError } from '../services/api.ts';
-const ProductLinkPanel = lazy(() => import('./ProductLinkPanel.tsx').then(module => ({ default: module.ProductLinkPanel })));
 const ImportedProductsPanel=lazy(()=>import('./ImportedProductsPanel.tsx').then(module=>({default:module.ImportedProductsPanel})));
 
 const storage = { SECO: 'Seco', RESFRIADO: 'Resfriado', CONGELADO: 'Congelado' };
@@ -43,7 +42,6 @@ export function ProductPanel({ api, unit, unitName = '', context, onDirty, onBus
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [linking, setLinking] = useState(false);
   const [importMode,setImportMode]=useState(false);
   const [imported,setImported]=useState<ImportedProduct>();
   const [reviewed,setReviewed]=useState(false);
@@ -84,7 +82,7 @@ export function ProductPanel({ api, unit, unitName = '', context, onDirty, onBus
     let input: ProdutoInput;
     try { input = normalize(draft); } catch (err) { setError((err as Error).message); return; }
     if (selected?.status === 'ATIVO' && input.status === 'INATIVO'
-      && !window.confirm('Inativar este produto no catálogo compartilhado de todas as unidades? Ele deixará de aparecer em novos lançamentos e continuará disponível no histórico.')) return;
+      && !window.confirm('Inativar este produto nesta unidade? Ele deixará de aparecer em novos lançamentos e continuará disponível no histórico.')) return;
     setSaving(true); setError(''); setMessage('');
     try {
       const product = imported?await api.completeImportedProduct(unit,imported.id,input):await api.saveProduct(unit, input, selected);
@@ -97,18 +95,16 @@ export function ProductPanel({ api, unit, unitName = '', context, onDirty, onBus
     const next = product.status === 'ATIVO' ? 'INATIVO' : 'ATIVO';
     if (!window.confirm(remove
       ? `Excluir definitivamente ${product.descricao}? Seus parâmetros da unidade serão removidos. Esta ação não pode ser desfeita.`
-      : `${next === 'INATIVO' ? 'Inativar' : 'Ativar'} ${product.descricao} no catálogo compartilhado? A alteração afeta todas as unidades e preserva o histórico.`)) return;
+      : `${next === 'INATIVO' ? 'Inativar' : 'Ativar'} ${product.descricao} nesta unidade? O histórico será preservado.`)) return;
     setSaving(true); setError(''); setMessage('');
     try {
       if (remove) await api.deleteProduct(unit, product); else await api.setProductStatus(unit, product, next);
       setSelected(undefined); setDraft(undefined); setDirty(false); setReload(value => value + 1);
-      setMessage(remove ? 'Produto excluído com sucesso.' : 'Situação do produto atualizada no catálogo compartilhado.');
+      setMessage(remove ? 'Produto excluído com sucesso.' : 'Situação do produto atualizada nesta unidade.');
     } catch (err) {
       setError(err instanceof RequestError && err.status === 409 ? 'O produto possui vínculos ou histórico e não pode ser excluído. Atualize a lista e utilize a inativação para preservá-lo.' : stockError(err));
     } finally { setSaving(false); }
   }
-  if (linking) return <Suspense fallback={<Skeleton label="Carregando catálogo…" />}><ProductLinkPanel key={unit} api={api} unit={unit} context={context} onDirty={onDirty} onBusy={onBusy}
-    onCancel={() => setLinking(false)} onDone={product => { setLinking(false); setQuery(product.descricao); setSearch(product.descricao); setStatus('ATIVO'); setOffset(0); setReload(v => v + 1); setMessage('Produto vinculado à unidade com sucesso.'); }} /></Suspense>;
   return <>
     {report && <ReportPreview report={report} onClose={() => setReport(undefined)} />}
     {message && <p role="status" className="success">{message}</p>}
@@ -140,7 +136,7 @@ export function ProductPanel({ api, unit, unitName = '', context, onDirty, onBus
       <div className="actions footer-actions"><button type="button" disabled={saving} onClick={() => { if (discard()) { setDraft(undefined); setSelected(undefined); setDirty(false); setError(''); setReload(value => value + 1); } }}>Voltar aos produtos</button>
         <button className="primary" disabled={saving || !editable || !dirty || (!!imported&&!reviewed)}>{saving ? 'Salvando…' : 'Salvar produto'}</button></div>
     </form> : <>
-      <div className="section-heading"><p className="hint">{editable ? 'Produtos compartilhados; parâmetros de estoque definidos por unidade.' : 'Acesso somente para consulta.'}</p><div className="actions"><button disabled={loading || saving} onClick={() => void generateReport()}>{saving ? 'Gerando relatório…' : 'Relatório de produtos'}</button><button disabled={!editable || saving} onClick={() => { setError(''); setMessage(''); setLinking(true); }}>Vincular produto existente</button><button className="primary" disabled={!editable || saving || !context.medidas.length || !context.categorias.length} onClick={() => open()}>Novo produto</button></div></div>
+      <div className="section-heading"><p className="hint">{editable ? 'Produtos e parâmetros de estoque da unidade selecionada.' : 'Acesso somente para consulta.'}</p><div className="actions"><button disabled={loading || saving} onClick={() => void generateReport()}>{saving ? 'Gerando relatório…' : 'Relatório de produtos'}</button><button className="primary" disabled={!editable || saving || !context.medidas.length || !context.categorias.length} onClick={() => open()}>Novo produto</button></div></div>
       {editable&&<div className="actions import-tabs" aria-label="Visualização de produtos"><button aria-pressed={!importMode} onClick={()=>setImportMode(false)}>Produtos cadastrados</button><button aria-pressed={importMode} onClick={()=>setImportMode(true)}>Importados para completar</button></div>}
       {importMode&&editable?<Suspense fallback={<Skeleton label="Carregando importação…"/>}><ImportedProductsPanel key={unit} api={api} unit={unit} onOpen={item=>open(undefined,item)}/></Suspense>:<section className="card">
         <form className="stock-filters" aria-label="Filtros de produtos" onSubmit={e => { e.preventDefault(); setQuery(search.trim()); setOffset(0); setReload(value => value + 1); }}>

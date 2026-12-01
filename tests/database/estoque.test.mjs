@@ -9,6 +9,7 @@ const uid = (n) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const key = (n = 1) => `20000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const date = '2026-01-02';
 const product = (extra = {}) => ({ descricao: 'Arroz agulhinha', complemento: '', unidade_medida_id: '1', categoria_id: '1', perecivel: false, armazenamento: 'SECO', fator_correcao: '1', apresentacao_compra: 'Saco de 5 kg', quantidade_apresentacao: '5', estoque_minimo: '10', estoque_maximo: null, ponto_reposicao: null, status: 'ATIVO', ...extra });
+const productB = (extra = {}) => product({ unidade_medida_id: '3', categoria_id: '2', ...extra });
 const line = (id, extra = {}) => ({ produto_id: id, quantidade: '20', valor_unitario: '2.75', numero_lote: 'LOTE-SINTETICO', validade: null, camara_id: '1', temperatura: null, aspecto_embalagem: 'Íntegra', conformidade: 'CONFORME', motivo: '', ...extra });
 const receipt = (id, extra = {}) => ({ data_entrada: date, fornecedor_id: '1', numero_nf: 'NF-SINTETICA-001', total_nota: '55', observacoes: '', itens: [line(id)], ...extra });
 
@@ -35,8 +36,8 @@ before(async () => {
       ('${uid(5)}',1,'Inativo sintético','INATIVO'),('${uid(6)}',1,'Sem vínculo sintético','ATIVO'),('${uid(7)}',4,'Só configurações sintético','ATIVO');
     insert into erp.unidade(codigo,nome) values ('TEST-STOCK-A','Unidade sintética A'),('TEST-STOCK-B','Unidade sintética B');
     insert into erp.usuario_unidade values ('${uid(1)}',1),('${uid(2)}',2),('${uid(3)}',1),('${uid(4)}',1),('${uid(5)}',1),('${uid(7)}',1);
-    insert into erp.unidade_medida(sigla,descricao,grandeza) values ('KG','Quilograma','MASSA'),('UN','Unidade','CONTAGEM');
-    insert into erp.categoria(descricao) values ('Mercearia');
+    insert into erp.unidade_medida(unidade_id,sigla,descricao,grandeza) values (1,'KG','Quilograma','MASSA'),(1,'UN','Unidade','CONTAGEM'),(2,'KG','Quilograma','MASSA');
+    insert into erp.categoria(unidade_id,descricao) values (1,'Mercearia'),(2,'Mercearia');
     insert into erp.fornecedor(unidade_id,razao_social,cnpj_cpf) values (1,'Fornecedor sintético','11222333000181'),(2,'Fornecedor sintético','11222333000181');
     insert into erp.camara(unidade_id,nome,tipo) values (1,'Almoxarifado A','SECO'),(2,'Almoxarifado B','SECO'),(1,'Congelada A','CONGELADO');
   `);
@@ -188,7 +189,7 @@ test('fornecedor: I sem X, leitura sem escrita, unidade alheia e DML direto nega
 test('fornecedor: cadastros independentes, recebimento cruzado negado e exclusão com uso bloqueada',async()=>actor(4,async()=>{
  let s=(await supplier('criar',supplierInput())).fornecedor;
  await db.exec('reset role');await db.query('insert into erp.usuario_unidade values ($1,2)',[uid(1)]);
- await become(1);const p=(await rpc('produto_salvar',product({descricao:'Fornecedor produto B'}),2)).produto;
+ await become(1);const p=(await rpc('produto_salvar',productB({descricao:'Fornecedor produto B'}),2)).produto;
  const copied=(await supplier('criar',supplierInput(),2)).fornecedor;assert.notEqual(copied.id,s.id);
  await supplierRejects('editar',{...supplierInput(),id:s.id,revisao:s.revisao},'PT404',2);
  assert.deepEqual((await supplier('exportar',{q:s.razao_social,status:'ATIVO',ordem:'asc',offset:0},2)).fornecedores.map(row=>row.id),[copied.id]);
@@ -223,16 +224,16 @@ test('medidas: fator exato/null, busca por sigla e edição preservam produto e 
  assert.equal((await measure('listar',categoryQuery({q:'mg-test'}))).medidas[0].id,m.id);
  m=(await measure('editar',{...measureInput({descricao:'Medida alterada',fator_base:null}),id:m.id,revisao:m.revisao})).medida;assert.equal(m.revisao,'2');assert.equal(m.fator_base,null);assert.equal(m.pode_excluir,false);
  assert.equal((await rpc('produtos')).produtos[0].quantidade_apresentacao,p.quantidade_apresentacao);
- await measureRejects('editar',{...measureInput(),id:m.id,revisao:'1'},'PT412');await become(2);assert.equal((await measure('listar',categoryQuery({q:'alterada'}),2)).medidas[0].id,m.id);
+ await measureRejects('editar',{...measureInput(),id:m.id,revisao:'1'},'PT412');await become(2);assert.equal((await measure('listar',categoryQuery({q:'alterada'}),2)).total,0);
 }));
 test('medidas: descrição normalizada única e entrada sem coerção de fator/grandeza/sigla',async()=>actor(4,async()=>{
  await measure('criar',measureInput({descricao:'Massa  Especial'}));await measureRejects('criar',measureInput({descricao:'MASSA ESPECIAL'}),'PT409');
  for(const extra of [{fator_base:0.001},{fator_base:'0'},{fator_base:'-1'},{fator_base:'1e-3'},{fator_base:'0.0000001'},{fator_base:'1000000000000'},{grandeza:'OUTRA'},{sigla:''},{sigla:'\t'},{status:'INATIVO'},{ator_id:uid(1)}])await measureRejects('criar',measureInput(extra));
  const max=(await measure('criar',measureInput({descricao:'Fator limite',fator_base:'999999999999.999999'}))).medida;assert.equal(max.fator_base,'999999999999.999999');
 }));
-test('medidas: I distinto de X, vínculos globais, inativação/seleção e exclusão auditada',async()=>actor(1,async()=>{
+test('medidas: I distinto de X, vínculos locais, inativação/seleção e exclusão auditada',async()=>actor(1,async()=>{
  let m=(await measure('criar',measureInput())).medida;await measureRejects('status',{id:m.id,revisao:m.revisao,status:'INATIVO'},'PT403');
- await become(2);await rpc('produto_salvar',product({descricao:'Medida vinculada B',unidade_medida_id:m.id}),2);await become(4);
+ await become(2);await rejects('produto_salvar',productB({unidade_medida_id:m.id}),'PT422',2);await become(1);await create({unidade_medida_id:m.id});await become(4);
  await measureRejects('excluir',{id:m.id,revisao:m.revisao},'PT409');m=(await measure('status',{id:m.id,revisao:m.revisao,status:'INATIVO'})).medida;
  assert.ok(!(await rpc('contexto')).medidas.some(x=>x.id===m.id));assert.equal((await measure('listar',categoryQuery({status:'INATIVO'}))).medidas[0].id,m.id);
  const disposable=(await measure('criar',measureInput({descricao:'Medida sem vinculo'}))).medida;assert.deepEqual(await measure('excluir',{id:disposable.id,revisao:disposable.revisao}),{excluida:true});
@@ -249,7 +250,7 @@ test('medidas: paginação/CSV completos, falha de auditoria e DML direto negado
 async function category(action, data = {}, unit = 1, client = db) { return (await client.query('select erp.categoria_operacao($1,$2,$3::jsonb) as result', [unit, action, JSON.stringify(data)])).rows[0].result; }
 async function categoryRejects(action, data, code = 'PT422', unit = 1) { await db.exec('savepoint category_error'); await assert.rejects(() => category(action, data, unit), { code }); await db.exec('rollback to savepoint category_error'); }
 
-test('categorias: criar/editar global preserva zero/null e usa revisão sem afetar produtos', async () => actor(1, async () => {
+test('categorias: criar/editar por unidade preserva zero/null e usa revisão sem afetar produtos', async () => actor(1, async () => {
   let c = (await category('criar', categoryInput({ dias_alerta_validade: 0 }))).categoria;
   assert.equal(c.revisao, '1'); assert.equal(c.dias_alerta_validade, 0); assert.equal(c.status, 'ATIVO');
   const p = await create({ categoria_id: c.id });
@@ -257,7 +258,7 @@ test('categorias: criar/editar global preserva zero/null e usa revisão sem afet
   assert.equal(c.revisao, '2'); assert.equal(c.dias_alerta_validade, null); assert.equal(c.pode_excluir, false);
   assert.equal((await rpc('produtos')).produtos[0].armazenamento, p.armazenamento);
   await categoryRejects('editar', { ...categoryInput(), id: c.id, revisao: '1' }, 'PT412');
-  await become(2); assert.equal((await category('listar', categoryQuery({ q: 'ALTERADA' }), 2)).categorias[0].id, c.id);
+  await become(2); assert.equal((await category('listar', categoryQuery({ q: 'ALTERADA' }), 2)).total, 0);
 }));
 test('categorias: unicidade normalizada inclusive inativas e campos estritos', async () => actor(4, async () => {
   const c = (await category('criar', categoryInput({ descricao: ' Café   Novo ' }))).categoria;
@@ -276,9 +277,10 @@ test('categorias: leitura/edição/ciclo de vida separados, unidade/inativo/sem 
   await db.exec('reset role'); await db.query("select set_config('request.jwt.claim.sub','',true)"); await db.exec('set local role authenticated');
   await categoryRejects('listar', categoryQuery(), 'PT404');
 }));
-test('categorias: inativação retira de seleção, vínculo global bloqueia exclusão e auditoria persiste', async () => actor(4, async () => {
+test('categorias: inativação retira de seleção, vínculo local bloqueia exclusão e auditoria persiste', async () => actor(4, async () => {
   let c = (await category('criar', categoryInput())).categoria;
-  await become(2); await rpc('produto_salvar', product({ descricao: 'Produto B categoria global', categoria_id: c.id }), 2);
+  await become(2); await rejects('produto_salvar', productB({ categoria_id: c.id }), 'PT422', 2);
+  await become(1); await create({ categoria_id: c.id });
   await become(4); await categoryRejects('excluir', { id: c.id, revisao: c.revisao }, 'PT409');
   c = (await category('status', { id: c.id, revisao: c.revisao, status: 'INATIVO' })).categoria;
   assert.ok(!(await rpc('contexto')).categorias.some(row => row.id === c.id));
@@ -298,7 +300,7 @@ test('categorias: paginação/ordenação/busca e exportação completa sem trun
   assert.equal((await category('listar', categoryQuery({ q: 'pagina', ordem: 'desc' }))).categorias[0].descricao, 'Página 50');
   assert.equal((await category('exportar', categoryQuery({ q: 'pagina' }))).categorias.length, 51);
   await categoryRejects('exportar', categoryQuery({ offset: 1 }));
-  await db.exec('reset role'); await db.exec("insert into erp.categoria(descricao) select 'Limite export '||n from generate_series(1,10001) n"); await become(4);
+  await db.exec('reset role'); await db.exec("insert into erp.categoria(unidade_id,descricao) select 1,'Limite export '||n from generate_series(1,10001) n"); await become(4);
   await categoryRejects('exportar', categoryQuery({ q: 'Limite export' }), 'PT413');
 }));
 test('categorias: falha de auditoria desfaz edição/exclusão e DML direto é negado', async () => actor(4, async () => {
@@ -359,12 +361,11 @@ test('produto ciclo: I não concede X e edição/criação antigas não contorna
  await become(3);await cycleRejects('excluir',{id:p.id,revisao:p.revisao},'PT403');await cycleRejects('excluir',{id:p.id,revisao:p.revisao},'PT404',2);
  await sqlRejects('delete from erp.produto');await sqlRejects('delete from erp.produto_unidade');await sqlRejects('select erp_private.produto_exclusao_motivo(1,1)');assert.equal((await db.query("select pg_has_role('authenticated','erp_product_reference_reader','MEMBER') member")).rows[0].member,false);
 }));
-test('produto ciclo: filial alheia bloqueia sem revelar seus dados e inativação é global',async()=>actor(1,async()=>{
- const p=await create();await become(2);await catalog('vincular',linkInput(p),2);await become(4);
- const listed=(await rpc('produtos')).produtos[0];assert.equal(listed.pode_excluir,false);assert.equal(listed.motivo_exclusao,'OUTRA_UNIDADE');assert.equal(JSON.stringify(listed).includes('Unidade sintética B'),false);
- await cycleRejects('excluir',{id:p.id,revisao:p.revisao},'PT409');let current=(await cycle('status',{id:p.id,revisao:p.revisao,status:'INATIVO'})).produto;assert.equal((await rpc('produtos')).total,0);
- await become(2);assert.equal((await rpc('produtos',{},2)).total,0);assert.equal((await rpc('produtos',{status:'INATIVO'},2)).produtos[0].status,'INATIVO');await become(4);
- await cycleRejects('status',{id:p.id,revisao:p.revisao,status:'ATIVO'},'PT412');current=(await cycle('status',{id:p.id,revisao:current.revisao,status:'ATIVO'})).produto;assert.equal(current.status,'ATIVO');
+test('produto ciclo: inativacao afeta somente o cadastro da unidade',async()=>actor(1,async()=>{
+ const p=await create();await become(2);const other=(await rpc('produto_salvar',productB(),2)).produto;
+ await become(4);const current=(await cycle('status',{id:p.id,revisao:p.revisao,status:'INATIVO'})).produto;
+ assert.equal(current.status,'INATIVO');assert.equal((await rpc('produtos')).total,0);
+ await become(2);assert.equal((await rpc('produtos',{},2)).produtos[0].id,other.id);
 }));
 test('produto ciclo: rascunho/recusa bloqueia antes de movimentar e histórico persiste inativo',async()=>actor(1,async()=>{
  const p=await create();const e=(await rpc('entrada_criar',receipt(p.id,{itens:[line(p.id,{conformidade:'RECUSADO',motivo:'Avaria'})]}))).entrada;await become(4);
@@ -646,7 +647,7 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   const food = await create({ descricao: 'Peito de frango' });
   const packaging = await create({ descricao: 'Copo descartável' });
   await db.exec('reset role');
-  const packagingCategory = (await db.query("insert into erp.categoria(descricao,tipo_item) values('Embalagens','DESCARTAVEL') returning id::text")).rows[0].id;
+  const packagingCategory = (await db.query("insert into erp.categoria(unidade_id,descricao,tipo_item) values(1,'Embalagens','DESCARTAVEL') returning id::text")).rows[0].id;
   await db.query('update erp.produto set categoria_id=$1 where id=$2', [packagingCategory, packaging.id]);
   const dish = (await db.query("insert into erp.prato(descricao,tipo_prato) values('Estrogonofe','PROTEINA') returning id::text")).rows[0].id;
   const recipe = async number => (await db.query(
@@ -1203,13 +1204,14 @@ test('produto persiste, busca normalizada, parâmetros locais e revisão otimist
   assert.equal((await rpc('produtos', {})).produtos[0].complemento, 'Tipo 1');
 }));
 
-test('unicidade global normaliza NFC/NFD, caixa, acentos e espaços concorrentes', async () => actor(1, async () => {
+test('unicidade por unidade normaliza NFC/NFD, caixa, acentos e espaços concorrentes', async () => actor(1, async () => {
   await create({ descricao: '  Café   Torrado ', complemento: 'Seleção' });
   await rejects('produto_salvar', product({ descricao: 'CAFE\u0301 TORRADO', complemento: 'selec\u0327a\u0303o' }), 'PT409');
   await rejects('produto_salvar', product({ descricao: '\tCAFÉ TORRADO\t', complemento: 'SELEÇÃO' }), 'PT409');
   await db.exec('reset role'); await db.query("select set_config('request.jwt.claim.sub',$1,true)", [uid(2)]); await db.exec('set local role authenticated');
   assert.deepEqual(await rpc('produtos', {}, 2), { produtos: [], total: 0 });
-  await rejects('produto_salvar', product({ descricao: 'cafe torrado', complemento: 'selecao' }), 'PT409', 2);
+  const local = (await rpc('produto_salvar', productB({ descricao: 'cafe torrado', complemento: 'selecao' }), 2)).produto;
+  assert.equal((await rpc('produtos', {}, 2)).produtos[0].id,local.id);
 }));
 
 test('payload de produto é estrito e não arredonda nem coage tipos', async () => actor(1, async () => {
@@ -1247,7 +1249,7 @@ test('NF/fornecedor é única entre unidades e erro de item reverte entrada inte
   await rejects('entrada_criar', receipt(p.id, { numero_nf: 'ERRO-ITEM', itens: [line(p.id), line(p.id, { camara_id: '2' })] }));
   assert.equal((await rpc('entradas')).entradas.length, 1);
   await db.exec('reset role'); await db.query("select set_config('request.jwt.claim.sub',$1,true)", [uid(2)]); await db.exec('set local role authenticated');
-  const b = (await rpc('produto_salvar', product({ descricao: 'Produto B' }), 2)).produto;
+  const b = (await rpc('produto_salvar', productB({ descricao: 'Produto B' }), 2)).produto;
   await rejects('entrada_criar', receipt(b.id, { fornecedor_id: '2', itens: [line(b.id, { camara_id: '2' })] }), 'PT409', 2);
 }));
 
@@ -1355,7 +1357,7 @@ test('duas conexões confirmam uma única vez e NF concorrente entre unidades é
     assert.equal((await db.query('select sum(quantidade)::text as q from erp.saldo_lote_local')).rows[0].q, '20.000000');
     // Native lock orchestration for cross-unit invoice UNIQUE, without table scans or advisory stand-ins.
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [uid(2)]); await db.exec('set role authenticated');
-    const p2 = (await rpc('produto_salvar', product({ descricao: 'Produto concorrente B' }), 2)).produto; await db.exec('reset role');
+    const p2 = (await rpc('produto_salvar', productB({ descricao: 'Produto concorrente B' }), 2)).produto; await db.exec('reset role');
     for (const [client, n] of [[a, 1], [b, 2]]) { await client.query('begin'); await client.query("select set_config('request.jwt.claim.sub',$1,true)", [uid(n)]); await client.query('set local role authenticated'); }
     await rpc('entrada_criar', receipt(p.id, { numero_nf: 'NF-RACE' }), 1, a);
     pending = rpc('entrada_criar', receipt(p2.id, { fornecedor_id: '2', numero_nf: 'NF-RACE', itens: [line(p2.id, { camara_id: '2' })] }), 2, b).then((value) => ({ value }), (error) => ({ error }));
@@ -1374,31 +1376,30 @@ test('duas conexões confirmam uma única vez e NF concorrente entre unidades é
   }
 });
 
-test('catálogo disponível não expõe dados da origem; vínculo mantém produto único e estoque separado',async()=>actor(1,async()=>{
- const p=await create({descricao:'CAD-002 catálogo compartilhado'});const body=linkInput(p);
- await db.exec('reset role');const movements=(await db.query('select count(*)::int as n from erp.movimento_estoque')).rows[0].n;await become(2);
- const available=await catalog('disponiveis',{q:'CAD-002 CATALOGO',offset:0},2);
- assert.equal(available.total,1);assert.equal(available.produtos[0].id,p.id);
- assert.deepEqual(Object.keys(available.produtos[0]).sort(),['id','revisao','descricao','complemento','unidade_sigla','categoria_descricao','apresentacao_compra','armazenamento'].sort());
- const saved=(await catalog('vincular',body,2)).produto;
- assert.equal(saved.id,p.id);assert.equal(saved.revisao,p.revisao);assert.equal(saved.estoque_minimo,'5.000001');
- assert.equal((await catalog('disponiveis',{q:'CAD-002 CATALOGO',offset:0},2)).total,0);
- assert.equal((await catalog('vincular',body,2)).produto.id,p.id);
- await catalogRejects('vincular',{...body,estoque_minimo:'9'},'PT409');
+test('catalogos: conta de duas unidades nao le, exporta ou referencia itens cruzados',async()=>actor(1,async()=>{
+ const p=await create({descricao:'Produto restrito'});
+ await db.exec('reset role');await db.query('insert into erp.usuario_unidade values ($1,2)',[uid(1)]);await become(1);
+ assert.equal((await rpc('produtos',{q:p.descricao},2)).total,0);
+ assert.deepEqual((await rpc('contexto',{},2)).medidas.map(row=>row.id),['3']);
+ assert.deepEqual((await category('exportar',categoryQuery(),2)).categorias.map(row=>row.id),['2']);
+ assert.deepEqual((await measure('exportar',categoryQuery(),2)).medidas.map(row=>row.id),['3']);
+ await measureRejects('editar',{...measureInput(),id:'1',revisao:'1'},'PT404',2);
+ await categoryRejects('editar',{...categoryInput(),id:'1',revisao:'1'},'PT404',2);
+ assert.equal((await catalog('disponiveis',{q:p.descricao,offset:0},2)).total,0);
+ await catalogRejects('vincular',linkInput(p),'PT404',2);
+ await rejects('produto_salvar',product({id:p.id,revisao:p.revisao,unidade_medida_id:'3',categoria_id:'2'}),'PT404',2);
+ await rejects('produto_salvar',productB({unidade_medida_id:'1'}),'PT422',2);
+ await rejects('produto_salvar',productB({categoria_id:'1'}),'PT422',2);
  await db.exec('reset role');
- assert.equal((await db.query('select count(*)::int as n from erp.produto where id=$1',[p.id])).rows[0].n,1);
- assert.deepEqual((await db.query('select unidade_id::text,estoque_minimo::text from erp.produto_unidade where produto_id=$1 order by unidade_id',[p.id])).rows,[{unidade_id:'1',estoque_minimo:'10.000000'},{unidade_id:'2',estoque_minimo:'5.000001'}]);
- const audits=(await db.query("select unidade_id::text,antes,depois->>'estoque_minimo' as minimo from erp.auditoria_estoque where entidade_id=$1 and acao='produto_vincular'",[p.id])).rows;
- assert.deepEqual(audits,[{unidade_id:'2',antes:null,minimo:'5.000001'}]);
- assert.equal((await db.query('select count(*)::int as n from erp.movimento_estoque')).rows[0].n,movements);
-}));
-
-test('vínculo exige revisão atual e JSON estrito, preserva parâmetros após conflitos',async()=>actor(1,async()=>{
- const p=await create({descricao:'CAD-002 revisão'});await rpc('produto_salvar',{...product({descricao:p.descricao}),id:p.id,revisao:p.revisao});await become(2);
- await catalogRejects('vincular',linkInput(p),'PT412');
- for(const change of [{estoque_minimo:0},{estoque_maximo:'1'},{estoque_minimo:'-1'},{ponto_reposicao:'-1'},{ator_id:uid(1)},{unidade_id:'1'},{revisao:'0'}])await catalogRejects('vincular',linkInput({...p,revisao:'2'},change),'PT422');
- await catalogRejects('disponiveis',{q:'',offset:-1},'PT422');await catalogRejects('disponiveis',{q:'',offset:0,status:'ATIVO'},'PT422');
- await db.exec('reset role');assert.equal((await db.query('select count(*)::int as n from erp.produto_unidade where produto_id=$1 and unidade_id=2',[p.id])).rows[0].n,0);
+ await db.query('insert into erp.usuario_unidade values ($1,2)',[uid(7)]);
+ await become(7);
+ const lookup = (await db.query("select erp.prato_ficha_web(2,'insumos',$1::jsonb) as result",[JSON.stringify({q:p.descricao})])).rows[0].result;
+ assert.deepEqual(lookup,{insumos:[]});
+ const recipe = {descricao:'Ficha com insumo de outra unidade',tipo_prato:'PROTEINA',rendimento_porcoes:10,
+   chave:key(990),itens:[{produto_id:p.id,quantidade_receita:'1',fator_correcao:'1',custo_indireto:false}]};
+ await sqlRejects(`select erp.prato_ficha_web(2,'criar','${JSON.stringify(recipe)}')`,'PT422');
+ await db.exec('reset role');
+ await sqlRejects(`insert into erp.produto_unidade(unidade_id,produto_id,estoque_minimo) values(2,${p.id},0)`,'23503');
 }));
 
 test('leitor, unidade alheia e DML direto não vinculam produto; helpers não são públicos',async()=>actor(1,async()=>{
@@ -1410,48 +1411,13 @@ test('leitor, unidade alheia e DML direto não vinculam produto; helpers não s�
  await db.exec('reset role');await db.exec('set local role anon');await catalogRejects('disponiveis',{q:'',offset:0},'42501');
 }));
 
-test('produto, medida ou categoria inativa não aparecem nem aceitam vínculo',async()=>actor(1,async()=>{
- const p=await create({descricao:'CAD-002 inativos'});
- for(const table of ['unidade_medida','categoria','produto']){
-  await db.exec('reset role');await db.query(`update erp.${table} set status='INATIVO' where id=$1`,[table==='produto'?p.id:'1']);await become(2);
-  assert.equal((await catalog('disponiveis',{q:p.descricao,offset:0},2)).total,0);await catalogRejects('vincular',linkInput(p),'PT422');
-  await db.exec('reset role');await db.query(`update erp.${table} set status='ATIVO' where id=$1`,[table==='produto'?p.id:'1']);
- }
-}));
-
-test('falha de auditoria desfaz o vínculo e não altera produto ou saldo',async()=>actor(1,async()=>{
- const p=await create({descricao:'CAD-002 rollback'});await db.exec('reset role');
- await db.exec("create function erp_private.falha_vinculo() returns trigger language plpgsql as $$ begin if new.acao='produto_vincular' then raise exception 'Falha induzida'; end if; return new; end $$; create trigger falha_vinculo before insert on erp.auditoria_estoque for each row execute function erp_private.falha_vinculo()");
- await become(2);await catalogRejects('vincular',linkInput(p),'P0001');await db.exec('reset role');
- assert.equal((await db.query('select count(*)::int as n from erp.produto_unidade where produto_id=$1',[p.id])).rows[0].n,1);
- assert.equal((await db.query('select revisao::text from erp.produto where id=$1',[p.id])).rows[0].revisao,p.revisao);
-}));
-
-test('vínculo concorrente audita uma vez e revogação durante lock bloqueia escrita',{skip:!process.env.DATABASE_STOCK_TEST_URL,timeout:20000},async()=>{
- const a=new pg.Client({connectionString:process.env.DATABASE_STOCK_TEST_URL});const b=new pg.Client({connectionString:process.env.DATABASE_STOCK_TEST_URL});let pending;
- const wait=async pid=>{const limit=Date.now()+3000;while(Date.now()<limit){if((await db.query('select cardinality(pg_blocking_pids($1))>0 as blocked',[pid])).rows[0].blocked)return;await new Promise(r=>setTimeout(r,20));}assert.fail('Lock não observado');};
- try{
-  await a.connect();await b.connect();await db.query("select set_config('request.jwt.claim.sub',$1,false)",[uid(1)]);await db.exec('set role authenticated');
-  const p=await create({descricao:'CAD-002 concorrente'});const revoked=await create({descricao:'CAD-002 revogado'});await db.exec('reset role');
-  for(const client of[a,b]){await client.query('begin');await client.query("set local statement_timeout='5s'");await client.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(2)]);await client.query('set local role authenticated');}
-  await catalog('vincular',linkInput(p),2,a);const pid=(await b.query('select pg_backend_pid() as pid')).rows[0].pid;
-  pending=catalog('vincular',linkInput(p),2,b).then(value=>({value}),error=>({error}));await wait(pid);await a.query('commit');assert.ifError((await pending).error);await b.query('commit');
-  assert.equal((await db.query("select count(*)::int as n from erp.auditoria_estoque where acao='produto_vincular' and entidade_id=$1",[p.id])).rows[0].n,1);
-  await a.query('begin');await a.query('select id from erp.produto where id=$1 for update',[revoked.id]);
-  await b.query('begin');await b.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(2)]);await b.query('set local role authenticated');
-  pending=catalog('vincular',linkInput(revoked),2,b).then(value=>({value}),error=>({error}));await wait(pid);
-  await db.exec("delete from erp.perfil_permissao where perfil_id=1 and permissao='PRODUTO_GERIR'");await a.query('commit');assert.equal((await pending).error?.code,'PT403');await b.query('rollback');
-  await db.exec("insert into erp.perfil_permissao values(1,'PRODUTO_GERIR')");assert.equal((await db.query('select count(*)::int as n from erp.produto_unidade where produto_id=$1 and unidade_id=2',[revoked.id])).rows[0].n,0);
- }finally{await a.query('rollback').catch(()=>{});if(pending)await pending;await b.query('rollback').catch(()=>{});await db.exec('reset role');await Promise.all([a.end(),b.end()]);}
-});
-
 test('categorias: duas conexões revalidam revogação e vínculo concorrente impede exclusão', { skip: !process.env.DATABASE_STOCK_TEST_URL, timeout: 20000 }, async () => {
  const a = new pg.Client({ connectionString: process.env.DATABASE_STOCK_TEST_URL }), b = new pg.Client({ connectionString: process.env.DATABASE_STOCK_TEST_URL });
  await Promise.all([a.connect(), b.connect()]); let pending; let categoryId;
  const pid = (await b.query('select pg_backend_pid() as pid')).rows[0].pid;
  async function waitLock() { for(let i=0;i<200;i++){if((await db.query("select wait_event_type from pg_stat_activity where pid=$1",[pid])).rows[0]?.wait_event_type==='Lock')return;await new Promise(resolve=>setTimeout(resolve,25));}throw Error('Expected blocked category operation'); }
  try {
-  categoryId = (await db.query("insert into erp.categoria(descricao) values ('Categoria concorrente') returning id::text")).rows[0].id;
+  categoryId = (await db.query("insert into erp.categoria(unidade_id,descricao) values (1,'Categoria concorrente') returning id::text")).rows[0].id;
   await a.query('begin'); await a.query('select id from erp.categoria where id=$1 for update',[categoryId]);
   await b.query('begin'); await b.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(1)]); await b.query('set local role authenticated');
   pending=category('editar',{...categoryInput(),id:categoryId,revisao:'1'},1,b).then(value=>({value}),error=>({error})); await waitLock();
@@ -1460,8 +1426,8 @@ test('categorias: duas conexões revalidam revogação e vínculo concorrente im
   await a.query('begin'); await a.query('select id from erp.categoria where id=$1 for share',[categoryId]);
   await b.query('begin'); await b.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(4)]); await b.query('set local role authenticated');
   pending=category('excluir',{id:categoryId,revisao:'1'},1,b).then(value=>({value}),error=>({error})); await waitLock();
-  await a.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(2)]); await a.query('set local role authenticated');
-  await rpc('produto_salvar',product({descricao:'CAD003 produto disputa exclusiva',categoria_id:categoryId}),2,a); await a.query('commit'); assert.equal((await pending).error?.code,'PT409'); await b.query('rollback');
+  await a.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(1)]); await a.query('set local role authenticated');
+  await rpc('produto_salvar',product({descricao:'CAD003 produto disputa exclusiva',categoria_id:categoryId}),1,a); await a.query('commit'); assert.equal((await pending).error?.code,'PT409'); await b.query('rollback');
   // Two writers cannot create duplicate normalized descriptions.
   await a.query('begin'); await a.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(1)]); await a.query('set local role authenticated');
   await category('criar',categoryInput({descricao:'Unicidade concorrente'}),1,a);
@@ -1480,7 +1446,7 @@ test('medidas: duas conexões revalidam revogação e vínculo concorrente imped
  const pid = (await b.query('select pg_backend_pid() as pid')).rows[0].pid;
  async function waitLock() { for(let i=0;i<200;i++){if((await db.query("select wait_event_type from pg_stat_activity where pid=$1",[pid])).rows[0]?.wait_event_type==='Lock')return;await new Promise(resolve=>setTimeout(resolve,25));}throw Error('Expected blocked category operation'); }
  try {
-  measureId = (await db.query("insert into erp.unidade_medida(sigla,descricao) values ('CAD004','Medida concorrente') returning id::text")).rows[0].id;
+  measureId = (await db.query("insert into erp.unidade_medida(unidade_id,sigla,descricao) values (1,'CAD004','Medida concorrente') returning id::text")).rows[0].id;
   await a.query('begin'); await a.query('select id from erp.unidade_medida where id=$1 for update',[measureId]);
   await b.query('begin'); await b.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(1)]); await b.query('set local role authenticated');
   pending=measure('editar',{...measureInput(),id:measureId,revisao:'1'},1,b).then(value=>({value}),error=>({error})); await waitLock();
@@ -1489,8 +1455,8 @@ test('medidas: duas conexões revalidam revogação e vínculo concorrente imped
   await a.query('begin'); await a.query('select id from erp.unidade_medida where id=$1 for share',[measureId]);
   await b.query('begin'); await b.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(4)]); await b.query('set local role authenticated');
   pending=measure('excluir',{id:measureId,revisao:'1'},1,b).then(value=>({value}),error=>({error})); await waitLock();
-  await a.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(2)]); await a.query('set local role authenticated');
-  await rpc('produto_salvar',product({descricao:'CAD004 produto disputa exclusiva',unidade_medida_id:measureId}),2,a); await a.query('commit'); assert.equal((await pending).error?.code,'PT409'); await b.query('rollback');
+  await a.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(1)]); await a.query('set local role authenticated');
+  await rpc('produto_salvar',product({descricao:'CAD004 produto disputa exclusiva',unidade_medida_id:measureId}),1,a); await a.query('commit'); assert.equal((await pending).error?.code,'PT409'); await b.query('rollback');
   // Two writers cannot create duplicate normalized descriptions.
   await a.query('begin'); await a.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(1)]); await a.query('set local role authenticated');
   await measure('criar',measureInput({descricao:'Unicidade concorrente'}),1,a);
@@ -1520,7 +1486,6 @@ test('produto ciclo: concorrência revalida X e impede exclusão diante de novo 
  try{
   const p=await committedProduct('CAD006 concorrente X');await a.query('begin');await a.query('select id from erp.produto where id=$1 for update',[p.id]);await waitDelete(p);
   await db.exec("delete from erp.perfil_permissao where perfil_id=2 and permissao='PRODUTO_CICLO_VIDA'");await a.query('commit');assert.equal((await pending).error?.code,'PT403');await b.query('rollback');await db.exec("insert into erp.perfil_permissao values(2,'PRODUTO_CICLO_VIDA')");
-  await a.query('begin');await a.query('select id from erp.produto where id=$1 for update',[p.id]);await waitDelete(p);await a.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(2)]);await a.query('set local role authenticated');await catalog('vincular',linkInput(p),2,a);await a.query('commit');assert.equal((await pending).error?.code,'PT409');await b.query('rollback');
   const q=await committedProduct('CAD006 concorrente entrada');await a.query('begin');await a.query('select id from erp.produto where id=$1 for share',[q.id]);await waitDelete(q);await a.query("select set_config('request.jwt.claim.sub',$1,true)",[uid(1)]);await a.query('set local role authenticated');await rpc('entrada_criar',receipt(q.id,{numero_nf:'CAD006-CONCORRENTE'}),1,a);await a.query('commit');assert.equal((await pending).error?.code,'PT409');await b.query('rollback');
  }finally{await a.query('rollback').catch(()=>{});if(pending)await pending;await b.query('rollback').catch(()=>{});await db.exec('reset role');await db.exec("insert into erp.perfil_permissao values(2,'PRODUTO_CICLO_VIDA') on conflict do nothing");await Promise.all([a.end(),b.end()]);}
 });

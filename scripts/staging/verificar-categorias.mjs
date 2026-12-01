@@ -27,7 +27,7 @@ try{
  const balances=await api('editorA',`/api/unidades/${a}/estoque/saldos`);
  proof.phase='api-crud';let c=(await api('editorA',base(a),'POST',input('API'),201)).categoria;
  assert.equal(c.dias_alerta_validade,0);assert.equal(c.status,'ATIVO');
- assert.equal((await api('editorB',base(b)+query(c.descricao))).categorias[0].id,c.id);
+ assert.equal((await api('editorB',base(b)+query(c.descricao))).total,0);
  await api('editorA',base(a),'POST',{...input('API'),descricao:c.descricao.toUpperCase()},409);
  const prior=c.revisao;c=(await api('editorA',base(a)+'/'+c.id,'PATCH',{...input('API'),dias_alerta_validade:null,revisao:c.revisao})).categoria;assert.equal(c.dias_alerta_validade,null);
  await api('editorA',base(a)+'/'+c.id,'PATCH',{...input('API'),revisao:prior},412);
@@ -37,7 +37,7 @@ try{
  const linked=(await api('editorA',base(a)+query())).categorias.find(c=>!c.pode_excluir);assert.ok(linked);await api('editorA',base(a)+'/'+linked.id,'DELETE',{revisao:linked.revisao},409);
  const disposable=(await api('editorA',base(a),'POST',input('exclusao funcional'),201)).categoria;
  await api('editorA',base(a)+'/'+disposable.id,'DELETE',{revisao:disposable.revisao});
- proof.scenarios.push('cadastro global compartilhado, zero/null, unicidade, revisao e ciclo de vida por API','exclusao com vinculo negada; categoria isolada de ensaio excluida com trilha preservada');
+ proof.scenarios.push('cadastro isolado por unidade, zero/null, unicidade, revisao e ciclo de vida por API','exclusao com vinculo negada; categoria isolada de ensaio excluida com trilha preservada');
  proof.phase='negative-access';await api(null,base(a)+query(),'GET',undefined,401);await api('readerA',base(a),'POST',input('negada'),403);await api('readerA',base(b)+query(),'GET',undefined,404);
  assert.equal((await api('readerA',base(a)+query())).capacidades.editar,false);
  await api('stockkeeperA',base(a)+'/'+c.id+'/status','POST',{revisao:c.revisao,status:'INATIVO'},403);

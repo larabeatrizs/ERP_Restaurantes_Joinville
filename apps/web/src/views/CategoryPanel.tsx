@@ -42,7 +42,7 @@ export function CategoryPanel({ api, unit, onDirty, onBusy }: { api: CategoryApi
   }
   async function lifecycle(row: Category, remove = false) {
     if (busy || !data?.capacidades.ciclo_vida || !discard()) return;
-    if (!window.confirm(remove ? `Excluir a categoria ${row.descricao}? Esta ação só é permitida sem vínculos.` : `${row.status === 'ATIVO' ? 'Inativar' : 'Ativar'} a categoria ${row.descricao} em todo o catálogo compartilhado? O histórico será preservado.`)) return;
+    if (!window.confirm(remove ? `Excluir a categoria ${row.descricao}? Esta ação só é permitida sem vínculos.` : `${row.status === 'ATIVO' ? 'Inativar' : 'Ativar'} a categoria ${row.descricao} nesta unidade? O histórico será preservado.`)) return;
     setBusy(true); setError(''); setMessage('');
     try { if (remove) await api.remove(unit, row); else await api.status(unit, row); setDraft(undefined); setDirty(false); setMessage(remove ? 'Categoria excluída; auditoria preservada.' : 'Status da categoria atualizado.'); setReload(value => value + 1); }
     catch (err) { setError(categoryError(err)); } finally { setBusy(false); }
@@ -53,7 +53,7 @@ export function CategoryPanel({ api, unit, onDirty, onBusy }: { api: CategoryApi
     catch (err) { setError(categoryError(err)); } finally { setBusy(false); }
   }
   return <section className="card" aria-label="Cadastro de categorias">
-    <p className="notice">Catálogo compartilhado: alterações nesta categoria afetam todas as unidades. Produtos e saldos existentes permanecem preservados.</p>
+
     {error && <p role="alert" className="notice error">{error}</p>}{message && <p role="status" className="notice success">{message}</p>}
     {draft ? <form onSubmit={event => { event.preventDefault(); void save(); }}>
       <h2 tabIndex={-1} ref={heading}>{view ? 'Visualizar categoria' : selected ? 'Editar categoria' : 'Nova categoria'}</h2>
