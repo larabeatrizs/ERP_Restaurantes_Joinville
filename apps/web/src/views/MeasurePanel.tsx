@@ -42,7 +42,7 @@ export function MeasurePanel({ api, unit, onDirty, onBusy }: { api: MeasureApi; 
   }
   async function lifecycle(row: Measure, remove = false) {
     if (busy || !data?.capacidades.ciclo_vida || !discard()) return;
-    if (!window.confirm(remove ? `Excluir a medida ${row.descricao}? Esta ação só é permitida sem vínculos.` : `${row.status === 'ATIVO' ? 'Inativar' : 'Ativar'} a medida ${row.descricao} em todo o catálogo compartilhado? O histórico será preservado.`)) return;
+    if (!window.confirm(remove ? `Excluir a medida ${row.descricao}? Esta ação só é permitida sem vínculos.` : `${row.status === 'ATIVO' ? 'Inativar' : 'Ativar'} a medida ${row.descricao} nesta unidade? O histórico será preservado.`)) return;
     setBusy(true); setError(''); setMessage('');
     try { if (remove) await api.remove(unit, row); else await api.status(unit, row); setDraft(undefined); setDirty(false); setMessage(remove ? 'Medida excluída; auditoria preservada.' : 'Status da medida atualizado.'); setReload(value => value + 1); }
     catch (err) { setError(measureError(err)); } finally { setBusy(false); }
@@ -53,7 +53,7 @@ export function MeasurePanel({ api, unit, onDirty, onBusy }: { api: MeasureApi; 
     catch (err) { setError(measureError(err)); } finally { setBusy(false); }
   }
   return <section className="card" aria-label="Cadastro de medidas">
-    <p className="notice">Catálogo compartilhado: alterações nesta medida afetam todas as unidades. Produtos e saldos existentes permanecem preservados.</p>
+
     {error && <p role="alert" className="notice error">{error}</p>}{message && <p role="status" className="notice success">{message}</p>}
     {draft ? <form onSubmit={event => { event.preventDefault(); void save(); }}>
       <h2 tabIndex={-1} ref={heading}>{view ? 'Visualizar medida' : selected ? 'Editar medida' : 'Nova medida'}</h2>

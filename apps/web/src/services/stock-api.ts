@@ -1,7 +1,7 @@
 import { isRecord, isPositiveBigint } from '@erp/contracts';
 import { isImportedProducts, isStockAlerts, isStockExpiry, isStockLedger } from '@erp/contracts';
 import type { ImportedProducts, StockAlerts, StockExpiry, StockLedger, StockLedgerQuery } from '@erp/contracts';
-import type { AvailableProductList, ProductLinkInput, ProdutoInput, Product, EntradaInput, Receipt, StockContext, ProductList, ReceiptList, StockBalances } from '@erp/contracts';
+import type { ProdutoInput, Product, EntradaInput, Receipt, StockContext, ProductList, ReceiptList, StockBalances } from '@erp/contracts';
 import { RequestError } from './api.ts';
 import { isWithdrawal,isWithdrawalPanel } from '@erp/contracts';
 import type { WithdrawalInput,WithdrawalReview,Withdrawal,WithdrawalPanel } from '@erp/contracts';
@@ -220,17 +220,6 @@ export class StockApi {
   async deleteProduct(unit: string, product: Product): Promise<void> {
     const data = await this.request(unit, `/produtos/${product.id}`, { revisao: product.revisao }, 'DELETE');
     if (data.excluida !== true) throw new RequestError(503);
-  }
-  async availableProducts(unit: string, query = '', offset = 0): Promise<AvailableProductList> {
-    const data = await this.request(unit, `/produtos/disponiveis?${new URLSearchParams({ q: query, offset: String(offset) })}`);
-    if (!Array.isArray(data.produtos) || !Number.isSafeInteger(data.total)) throw new RequestError(503);
-    return data as unknown as AvailableProductList;
-  }
-  async linkProduct(unit: string, id: string, input: ProductLinkInput): Promise<Product> {
-    if (!isPositiveBigint(id)) throw new RequestError(404);
-    const data = await this.request(unit, `/produtos/${id}/vinculo`, input);
-    if (!isRecord(data.produto) || data.produto.id !== id || typeof data.produto.revisao !== 'string') throw new RequestError(503);
-    return data.produto as unknown as Product;
   }
 
   async receipts(unit: string): Promise<ReceiptList> {

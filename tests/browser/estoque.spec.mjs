@@ -134,10 +134,10 @@ async function setup(page, options = {}) {
   return state;
 }
 async function navigate(page, name) { await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name, exact: true }).click(); }
-test('produto ciclo confirma/cancela inativação global e exclui elegível com revisão',async({page})=>{
+test('produto ciclo confirma/cancela inativação na unidade e exclui elegível com revisão',async({page})=>{
  const state=await setup(page,{capabilities:{produto_ciclo_vida:true}});await navigate(page,'Produtos');
  page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'Inativar Arroz branco',exact:true}).click();expect(state.writes).toHaveLength(0);
- page.once('dialog',d=>{expect(d.message()).toContain('todas as unidades');return d.accept();});await page.getByRole('button',{name:'Inativar Arroz branco',exact:true}).click();await expect(page.getByText('Nenhum produto encontrado para esta consulta.',{exact:true})).toBeVisible();
+ page.once('dialog',d=>{expect(d.message()).toContain('nesta unidade');return d.accept();});await page.getByRole('button',{name:'Inativar Arroz branco',exact:true}).click();await expect(page.getByText('Nenhum produto encontrado para esta consulta.',{exact:true})).toBeVisible();
  await page.getByRole('combobox',{name:'Situação',exact:true}).selectOption('INATIVO');await expect(page.getByRole('button',{name:'Ativar Arroz branco',exact:true})).toBeVisible();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Excluir Arroz branco',exact:true}).click();await expect(page.getByText('Produto excluído com sucesso.',{exact:true})).toBeVisible();expect(state.writes.at(-1).body).toEqual({revisao:String(BigInt(product.revisao)+1n)});expect(state.writes.at(-1).method).toBe('DELETE');
 });
 test('produto ciclo explica bloqueios e I sem X não oferece inativação pela edição',async({page})=>{
@@ -631,31 +631,8 @@ test('saldo em 360px mantém produto e lote legíveis com rolagem real e 20 kg',
   await page.screenshot({ path: 'test-results/saldo-quantidade-360.png', fullPage: true });
 });
 
-test('vínculo busca cadastro global e salva apenas parâmetros locais, com precisão e reabertura em 360px',async({page})=>{
- await page.setViewportSize({width:360,height:900});const state=await setup(page,{products:[]});await navigate(page,'Produtos');
- await page.getByRole('button',{name:'Vincular produto existente',exact:true}).click();
- await page.getByLabel('Buscar no catálogo',{exact:true}).fill('Arroz');await page.getByRole('button',{name:'Buscar',exact:true}).click();
- await expect(page.getByRole('button',{name:'Selecionar Arroz branco',exact:true})).toBeVisible();
- await expectReadableScroller(page,'Produtos disponíveis para vínculo');
- await page.getByRole('button',{name:'Selecionar Arroz branco',exact:true}).click();
- await page.getByLabel('Estoque mínimo *',{exact:true}).fill('7,000001');await page.getByLabel('Estoque máximo',{exact:true}).fill('1');
- await page.getByRole('button',{name:'Vincular à unidade',exact:true}).click();await expect(page.getByRole('alert')).toContainText('máximo');expect(state.writes).toHaveLength(0);
- await page.getByLabel('Estoque máximo',{exact:true}).fill('20,5');await page.getByRole('button',{name:'Vincular à unidade',exact:true}).click();
- await expect(page.getByRole('status').filter({hasText:'Produto vinculado à unidade com sucesso.'})).toHaveText('Produto vinculado à unidade com sucesso.');
- expect(state.writes).toEqual([{path:`/api/unidades/${unit}/produtos/${productId}/vinculo`,method:'POST',body:{revisao:product.revisao,estoque_minimo:'7.000001',estoque_maximo:'20.5',ponto_reposicao:null}}]);
- await page.getByRole('button',{name:'Editar Arroz branco',exact:true}).click();await expect(page.getByLabel('Estoque mínimo *',{exact:true})).toHaveValue('7,000001');
- await expect(page.locator('html')).toHaveJSProperty('scrollWidth',360);
-});
-
-test('vínculo preserva parâmetros após revisão antiga e permite cancelar descarte',async({page})=>{
- const state=await setup(page,{products:[]});await navigate(page,'Produtos');await page.getByRole('button',{name:'Vincular produto existente',exact:true}).click();
- await page.getByRole('button',{name:'Selecionar Arroz branco',exact:true}).click();await page.getByLabel('Estoque mínimo *',{exact:true}).fill('9,5');state.productFailure=412;
- await page.getByRole('button',{name:'Vincular à unidade',exact:true}).click();await expect(page.getByRole('alert')).toContainText('cadastro do produto mudou');
- await expect(page.getByLabel('Estoque mínimo *',{exact:true})).toHaveValue('9,5');
- page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('button',{name:'Voltar ao catálogo',exact:true}).click();await expect(page.getByLabel('Estoque mínimo *',{exact:true})).toHaveValue('9,5');
- page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Voltar ao catálogo',exact:true}).click();await expect(page.getByLabel('Buscar no catálogo',{exact:true})).toBeVisible();expect(state.writes).toHaveLength(1);
-});
-
-test('consulta desabilita vínculo ao catálogo compartilhado',async({page})=>{
- await setup(page,{capabilities:{produto_escrever:false}});await navigate(page,'Produtos');await expect(page.getByRole('button',{name:'Vincular produto existente',exact:true})).toBeDisabled();
+test('produtos da unidade oferecem cadastro local',async({page})=>{
+ await setup(page,{products:[]});await navigate(page,'Produtos');
+ await expect(page.getByRole('button',{name:'Vincular produto existente',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Novo produto',exact:true})).toBeEnabled();
 });
