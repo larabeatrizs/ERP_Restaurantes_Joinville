@@ -86,6 +86,8 @@ Em Pratos e fichas, a consulta abre a versão retornada pela busca, permite perc
 
 ## Próximas etapas da mesma issue
 
+Em 01/12, a persistência da conciliação ganhou duas tabelas com isolamento por unidade. O comando de consulta e substituição por item exige a capacidade de conferência, e a gravação exige pessoa distinta de quem registrou a retirada. A revisão inicial é `1`; alterações registram as quantidades anteriores e novas em auditoria. São aceitas refeições publicadas da mesma unidade, respeitando o total por item e o período da retirada. A API expõe a consulta e a substituição integral. A seleção de refeições e a edição na interface seguem no escopo da issue #52.
+
 1. C2: cabeçalho/itens da retirada, vínculo 1:N por item/refeição, revisão, trilha e configuração efetiva (modo/revisão) capturada no registro. Identidade da sessão e pessoa que retirou devem permanecer distinguíveis. Política FEFO, desempate e tratamento de validade ausente precisam de contrato antes de sua implementação.
 2. Baixa Posterior atômica: período/unidade → documento → saldos ordenados por unidade/lote/local; agregar itens repetidos antes de validar; revalidar validade, perfil/unidade e saldo após locks. Documento/movimento/saldo/auditoria/resultado idempotente na mesma transação. Falha não deixa débito parcial; dupla submissão não debita duas vezes. Modo Prévia permanece sem baixa imediata e fora desta primeira jornada rápida.
 3. Conferência/contestação por nutricionista ou gestor distinto do solicitante, com autorização vigente, motivo ao contestar e sem segunda baixa ou estorno automático. Correções por eventos próprios conforme RN-010; não editar movimento confirmado.
@@ -97,7 +99,7 @@ Em Pratos e fichas, a consulta abre a versão retornada pela busca, permite perc
 
 | Critério | Artefato atual | Limite |
 | --- | --- | --- |
-| DOM-05: 1:N e soma limitada | `packages/contracts/src/withdrawals.ts`, `apps/api/src/withdrawals.test.ts` | Invariante pura; não há conciliação persistida |
+| DOM-05: 1:N e soma limitada | Contrato, API e transação exercitados em `apps/api/src/withdrawal-http.test.ts` e `tests/database/estoque.test.mjs` | Tela e jornada autenticada no staging pendentes |
 | RNF-002: unidade do destino | Contexto validado e testes de refeição ausente/outra filial | Não comprova RLS ou autorização HTTP |
 | Precisão/excesso/payload | Testes de 0.1+0.2, um milionésimo excedente, máximo decimal, duplicidade e autoridade injetada | Sem banco conectado ou movimento novo |
 | RN-008/011: baixa única | Requisitos da próxima C2 acima | Ainda não implementada |

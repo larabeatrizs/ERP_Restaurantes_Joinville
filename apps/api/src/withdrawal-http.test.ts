@@ -21,6 +21,27 @@ test('requisição HTTP valida sessão, método, corpo, query e encaminha IDs ex
 test('requisição HTTP preserva erros e respostas sem cache',async()=>{
  for(const code of [401,403,404,409,412,503]){const app=createApp(undefined,undefined,undefined,undefined,undefined,undefined,undefined,()=>({async authenticate(){throw new ApiError(code,'TEST','Negado');},repository:{async read(){return snapshot();},async register(){return row();},async review(){return row();}}}));const res=await app.fetch(request());assert.equal(res.status,code);assert.match(res.headers.get('Cache-Control')!,/no-store/);}
 });
+test('EST-002 consulta e substitui a distribuição por item com revisão textual', async () => {
+ const calls: unknown[] = [];
+ const item = '9007199254740997';
+ const path = `/itens/${item}/conciliacao`;
+ const app = createApp(undefined,undefined,undefined,undefined,undefined,undefined,undefined,()=>({
+  async authenticate(){}, repository:{
+   async read(){return snapshot();}, async register(){return row();}, async review(){return row();},
+   async allocation(u,id,value){
+    calls.push([u,id,value]);
+    return { item_id: id, quantidade_retirada: '0.300000', revisao: value ? '2' : '1', destinos: value?.destinos ?? [] };
+   },
+  },
+ }));
+ const change = { revisao: '1', destinos: [{ cardapio_refeicao_id: '7', quantidade: '0.2' }] };
+ assert.equal((await app.fetch(new Request(request(path).url))).status,401);
+ assert.equal((await app.fetch(request(path,'POST',change))).status,405);
+ assert.equal((await app.fetch(request(path,'PUT',{ ...change, unidade_id: unit }))).status,422);
+ assert.equal((await app.fetch(request(path))).status,200);
+ assert.equal((await app.fetch(request(path,'PUT',change))).status,200);
+ assert.deepEqual(calls,[[unit,item,undefined],[unit,item,change]]);
+});
 test('contrato rejeita resposta de outra unidade, soma incorreta, data inválida e conferência própria',()=>{
  assert.ok(isWithdrawalPanel(snapshot(),unit));assert.equal(isWithdrawal(row(),'2'),false);
  assert.equal(isWithdrawal({...row(),quantidade:'0.4'},unit),false);assert.equal(isWithdrawal({...row(),data_movimento:'2026-02-30'},unit),false);

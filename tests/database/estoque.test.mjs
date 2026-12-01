@@ -765,6 +765,8 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   await sqlRejects(publish(), 'PT422');
   await db.exec('reset role; insert into erp.calendario_semanal values(1,3)');
   await db.query('update erp.cardapio_refeicao set estimadas=250 where id=$1', [meal]);
+  const extraDay = (await db.query(`${dayInsert}(1,${menu},${first.id},'2026-11-01','2026-11-30','2026-11-18') returning id::text`)).rows[0].id;
+  const extraMeal = (await db.query(`${mealInsert}(1,${extraDay},'ALMOCO',10) returning id::text`)).rows[0].id;
   await db.query("update erp.prato set status='ATIVO' where id=$1", [dish]);
   await db.query('insert into erp.cardapio_prato(unidade_id,cardapio_refeicao_id,prato_versao_id,ordem) values(1,$1,$2,1)', [meal, original]);
   await db.query("update erp.prato set status='INATIVO' where id=$1", [dish]);
@@ -798,12 +800,57 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   assert.deepEqual(withStock.insumos[0], {
     ...projected.insumos[0], categoria: 'Mercearia', saldo_atual: '25.000000', estoque_minimo: '10.000000',
   });
+  await withdrawalSetup();
+  const withdrawn = (await withdrawal('registrar', withdrawalInput(food.id))).requisicao;
+  const item = withdrawn.itens[0].id;
+  const before = await rpc('saldos');
+  const reconcile = (input = null, unit = 1) =>
+    `select erp.requisicao_conciliar(${unit},${item},${input ? `'${JSON.stringify(input)}'::jsonb` : 'null'}) as resultado`;
+  const to = (id, quantity) => ({ cardapio_refeicao_id: id, quantidade: quantity });
+  const input = { revisao: '1', destinos: [to(meal, '2'), to(extraMeal, '2.5')] };
+  await sqlRejects(reconcile(input), 'PT403');
+  await db.exec("reset role; insert into erp.perfil_permissao values(1,'REQUISICAO_CONFERIR')");
+  await become(1);
+  await sqlRejects(reconcile(input), 'PT403');
+  await become(7);
+  await sqlRejects(reconcile(input, 2), 'PT404');
+  await sqlRejects(reconcile({ ...input, destinos: [to(otherMeal, '1')] }), 'PT422');
+  await db.exec('reset role');
+  const draftMeal = (await db.query('select id::text from erp.cardapio_refeicao where cardapio_dia_id=$1', [secondDay])).rows[0].id;
+  await become(7);
+  await sqlRejects(reconcile({ ...input, destinos: [to(draftMeal, '1')] }), 'PT422');
+  await sqlRejects(reconcile({ ...input, destinos: [to(meal, '5.000001')] }), 'PT422');
+  await sqlRejects(reconcile({ ...input, destinos: [to(meal, '2'), to(meal, '2')] }), 'PT422');
+  await sqlRejects('select * from erp.requisicao_refeicao', '42501');
+  assert.deepEqual((await db.query(reconcile())).rows[0].resultado, {
+    item_id: item, quantidade_retirada: '5.000000', revisao: '1', destinos: [],
+  });
+  const allocation = (await db.query(reconcile(input))).rows[0].resultado;
+  assert.deepEqual(allocation, { item_id: item, quantidade_retirada: '5.000000', revisao: '2',
+    destinos: [to(meal, '2.000000'), to(extraMeal, '2.500000')] });
+  await sqlRejects(reconcile(input), 'PT412');
+  assert.deepEqual((await db.query(reconcile())).rows[0].resultado, allocation);
+  assert.deepEqual((await db.query(reconcile({ revisao: '2', destinos: [...input.destinos].reverse() }))).rows[0].resultado, allocation);
+  const replaced = (await db.query(reconcile({ revisao: '2', destinos: [to(extraMeal, '5')] }))).rows[0].resultado;
+  assert.deepEqual(replaced, { ...allocation, revisao: '3', destinos: [to(extraMeal, '5.000000')] });
+  await db.exec(`reset role;
+    create function erp_private.falha_conciliacao() returns trigger language plpgsql as $$
+    begin if new.acao='requisicao_conciliar' then raise exception 'Falha de auditoria'; end if; return new; end $$;
+    create trigger falha_conciliacao before insert on erp.auditoria_estoque
+      for each row execute function erp_private.falha_conciliacao()`);
+  await become(7);
+  await sqlRejects(reconcile({ revisao: '3', destinos: [] }), 'P0001');
+  assert.deepEqual((await db.query(reconcile())).rows[0].resultado, replaced);
+  await become(1);
+  assert.deepEqual(await rpc('saldos'), before);
   await db.exec('reset role');
   const published = (await db.query('select estado, justificativa, publicado_em from erp.cardapio_versao where id=$1', [first.id])).rows[0];
   assert.equal(published.estado, 'PUBLICADO');
   assert.equal(published.justificativa, publication.motivo);
   assert.ok(published.publicado_em);
   assert.equal((await db.query("select count(*)::int as total from erp.auditoria_estoque where acao='cardapio_publicar'")).rows[0].total, 1);
+  assert.equal((await db.query("select count(*)::int as total from erp.auditoria_estoque where acao='requisicao_conciliar'")).rows[0].total, 2);
+  assert.equal((await db.query('select count(*)::int as total from erp.movimento_estoque where requisicao_item_id=$1', [item])).rows[0].total, 1);
 }));
 
 test('RF-007 configura motivos e substituto com revisão, segregação e trilha', async () => actor(1, async () => {
@@ -1316,7 +1363,7 @@ test('CARGA-002 conclui o mesmo nome em cada unidade sem expor origens cruzadas 
 
 test('schema novo tem RLS, executor restrito e nenhum DML cliente ou USAGE auth', async () => {
   const rows = (await db.query("select relname,relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='erp' and c.relkind='r'")).rows;
-  assert.equal(rows.length, 36); assert.ok(rows.every((r) => r.relrowsecurity));
+  assert.equal(rows.length, 38); assert.ok(rows.every((r) => r.relrowsecurity));
   const role = (await db.query("select rolcanlogin,rolsuper,rolbypassrls,rolcreatedb,rolcreaterole from pg_roles where rolname='erp_stock_writer'")).rows[0];
   assert.ok(Object.values(role).every((v) => v === false));
   const grants = (await db.query("select has_schema_privilege('erp_stock_writer','auth','USAGE') as auth_usage,pg_has_role('authenticated','erp_stock_writer','MEMBER') as member,has_schema_privilege('erp_stock_writer','erp_private','CREATE') as can_create")).rows[0];

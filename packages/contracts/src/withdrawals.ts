@@ -47,6 +47,19 @@ export interface WithdrawalAllocationInput {
   destinos: { cardapio_refeicao_id: string; quantidade: string }[];
 }
 
+export interface WithdrawalAllocation extends WithdrawalAllocationInput {
+  item_id: string;
+  quantidade_retirada: string;
+}
+
+export function isWithdrawalAllocation(value: unknown, item: string): value is WithdrawalAllocation {
+  if (!isRecord(value) || !hasExactFields(value, ['item_id','quantidade_retirada','revisao','destinos'])) return false;
+  const { item_id, quantidade_retirada, ...allocation } = value;
+  return item_id === item && isStockId(item_id) && isStockDecimal(quantidade_retirada, { positive: true })
+    && isWithdrawalAllocationInput(allocation)
+    && allocation.destinos.reduce((total, row) => total + micros(row.quantidade), 0n) <= micros(quantidade_retirada);
+}
+
 export function isWithdrawalAllocationInput(value: unknown): value is WithdrawalAllocationInput {
   if (!isRecord(value) || !hasExactFields(value, ['revisao', 'destinos'])
     || !isStockId(value.revisao) || !Array.isArray(value.destinos) || value.destinos.length > 100) return false;
