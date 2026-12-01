@@ -181,6 +181,7 @@ test('RF-009 pagina rascunhos salvos e mostra as estimativas da versão selecion
   let revision = '1';
   let count = 200;
   let replaced;
+  let published = false;
   const changes = [];
   await page.route(/\/cardapios\/rascunho\?/, route => route.fulfill({ json: { refeicoes: [
     { data: period.inicio, tipo_refeicao: 'ALMOCO' }, { data: period.fim, tipo_refeicao: 'JANTAR' },
@@ -192,6 +193,12 @@ test('RF-009 pagina rascunhos salvos e mostra as estimativas da versão selecion
   await page.route('**/cardapios/rascunhos**', route => {
     const url = new URL(route.request().url());
     if (url.pathname.includes(`/${b}/`)) return route.fulfill({ json: { rascunhos: [], proximo: null } });
+    if (url.pathname.endsWith('/publicar')) {
+      expect(route.request().method()).toBe('POST');
+      expect(route.request().postDataJSON()).toEqual({ revisao: '4', motivo: 'Planejamento revisado' });
+      published = true;
+      return route.fulfill({ json: { versao_id: saved.versao_id, revisao: '5' } });
+    }
     if (url.pathname.endsWith('/' + saved.versao_id)) {
       if (route.request().method() === 'PATCH') {
         const edit = route.request().postDataJSON();
@@ -211,7 +218,7 @@ test('RF-009 pagina rascunhos salvos e mostra as estimativas da versão selecion
       } });
     }
     return route.fulfill({ json: url.searchParams.get('antes') === cursor
-      ? { rascunhos: [saved], proximo: null } : { rascunhos: rows, proximo: cursor } });
+      ? { rascunhos: published ? [] : [saved], proximo: null } : { rascunhos: rows, proximo: cursor } });
   });
   await page.getByRole('link', { name: 'Cardápios', exact: true }).click();
   await page.getByRole('button', { name: 'Consultar rascunhos salvos' }).click();
@@ -248,7 +255,11 @@ test('RF-009 pagina rascunhos salvos e mostra as estimativas da versão selecion
   expect(changes.at(-1)).toEqual({ revisao: '3', substituir: true, refeicoes: [
     { data: '2026-11-28', tipo_refeicao: 'JANTAR', estimadas: 190 },
   ] });
-  await page.getByRole('button', { name: 'Voltar aos rascunhos' }).click();
+  await page.getByRole('button', { name: 'Publicar cardápio' }).click();
+  await page.getByRole('textbox', { name: 'Justificativa da publicação' }).fill('Planejamento revisado');
+  await page.getByRole('button', { name: 'Confirmar publicação' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Cardápio publicado.' })).toBeVisible();
+  await expect(page.getByText('Nenhum rascunho nesta página.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Página anterior' })).toBeEnabled();
   await page.getByRole('combobox', { name: 'Unidade', exact: true }).selectOption(b);
   await page.getByRole('button', { name: 'Consultar rascunhos salvos' }).click();

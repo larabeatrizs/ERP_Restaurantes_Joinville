@@ -13,12 +13,21 @@ import { isStockLossReport } from '@erp/contracts';
 import type { StockLossReport, StockLossReportQuery } from '@erp/contracts';
 import { isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuGrade, isMenuMealDishes } from '@erp/contracts';
 import type { MenuDishChange, MenuDraft, MenuDraftDetail, MenuDraftPage, MenuDraftResult, MenuEstimateChanges, MenuGrade, MenuMeal, MenuMealDishes, MenuPeriod } from '@erp/contracts';
+import { isMenuPublication } from '@erp/contracts';
+import type { MenuPublicationInput } from '@erp/contracts';
 import { isDishIngredients, isDishRecipe, isDishSearchPage } from '@erp/contracts';
 import type { DishIngredientOption, DishRecipe, DishRecipeInput, DishRecipeVersionInput, DishSearchPage, DishSearchQuery } from '@erp/contracts';
 import type { StockLossBatchRegistration } from '@erp/contracts';
 import type { StockLossReviewState, StockLossPanel, StockLossRegistration, StockLossRegistrationContext } from '@erp/contracts';
 
 export class StockApi {
+  async publishMenu(unit: string, version: string, input: MenuPublicationInput) {
+    if (!isStockId(version)) throw new RequestError(400);
+    const data = await this.request(unit, `/cardapios/rascunhos/${version}/publicar`, input);
+    if (!isMenuPublication(data, version)) throw new RequestError(503);
+    return data;
+  }
+
   async stockPeriod(unit: string, mes: string, change?: StockPeriodChange) {
     const data = change
       ? await this.request(unit, '/estoque/periodo', change, 'PATCH')

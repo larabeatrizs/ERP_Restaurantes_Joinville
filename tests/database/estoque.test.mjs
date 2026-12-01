@@ -746,6 +746,29 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   await sqlRejects(`insert into erp.prato_item(prato_versao_id,produto_id,quantidade_receita,fator_correcao,custo_indireto,observacao,unidade_id) values(${original},${packaging.id},1,1,true,null,1)`, '23514');
   await become(7);
   await sqlRejects('select * from erp.prato_versao', '42501');
+  const publication = { revisao: '3', motivo: 'Planejamento revisado' };
+  const publish = (version = first.id, input = publication, unit = 1) =>
+    `select erp.cardapio_publicar(${unit},${version},'${JSON.stringify(input)}') as resultado`;
+  await become(1);
+  await sqlRejects(publish(), 'PT403');
+  await become(7);
+  await sqlRejects(publish(first.id, publication, 2), 'PT404');
+  await sqlRejects(publish(first.id, { ...publication, revisao: '2' }), 'PT412');
+  await db.exec('reset role; delete from erp.calendario_semanal where unidade_id=1');
+  await become(7);
+  await sqlRejects(publish(), 'PT422');
+  await db.exec('reset role; insert into erp.calendario_semanal values(1,3)');
+  await become(7);
+  const receipt = (await db.query(publish())).rows[0].resultado;
+  assert.deepEqual(receipt, { versao_id: first.id, revisao: '4' });
+  assert.deepEqual((await db.query(publish())).rows[0].resultado, receipt);
+  await sqlRejects(publish(second.id, { ...publication, revisao: '1' }), 'PT409');
+  await db.exec('reset role');
+  const published = (await db.query('select estado, justificativa, publicado_em from erp.cardapio_versao where id=$1', [first.id])).rows[0];
+  assert.equal(published.estado, 'PUBLICADO');
+  assert.equal(published.justificativa, publication.motivo);
+  assert.ok(published.publicado_em);
+  assert.equal((await db.query("select count(*)::int as total from erp.auditoria_estoque where acao='cardapio_publicar'")).rows[0].total, 1);
 }));
 
 test('RF-007 configura motivos e substituto com revisão, segregação e trilha', async () => actor(1, async () => {

@@ -12,6 +12,18 @@ export interface MenuDraftResult { cardapio_id: string; versao_id: string }
 export interface MenuDraftSummary extends MenuPeriod, MenuDraftResult {}
 export interface MenuDraftDetail extends MenuDraftSummary { revisao: string; refeicoes: MenuDraft['refeicoes'] }
 export interface MenuDraftPage { rascunhos: MenuDraftSummary[]; proximo: string | null }
+export interface MenuPublicationInput { revisao: string; motivo: string }
+export interface MenuPublication { versao_id: string; revisao: string }
+
+export function isMenuPublicationInput(value: unknown): value is MenuPublicationInput {
+  return isRecord(value) && hasExactFields(value, ['revisao','motivo'])
+    && isStockId(value.revisao) && isText(value.motivo, 500) && value.motivo.trim().length >= 3;
+}
+
+export function isMenuPublication(value: unknown, version: string): value is MenuPublication {
+  return isRecord(value) && hasExactFields(value, ['versao_id','revisao'])
+    && value.versao_id === version && isStockId(value.revisao);
+}
 export type MenuEstimateChanges = Pick<MenuDraftDetail, 'revisao' | 'refeicoes'> & { substituir?: true };
 export type MenuDishChange = MenuMeal & { revisao: string } & (
   { acao: 'adicionar'; prato_versao_id: string } | { acao: 'remover'; ordem: number }

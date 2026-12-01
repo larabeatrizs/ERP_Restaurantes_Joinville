@@ -58,6 +58,7 @@ function fixture(options: { authError?: Error; repositoryError?: Error } = {}) {
     },
     async dishRecipe(unit, id, version) { collect('dishRecipe', unit, id, version); return dishRecipe; },
     async menuDrafts(unit, cursor) { collect('menuDrafts', unit, cursor); return { rascunhos: [], proximo: null }; },
+    async publishMenu(unit, version, input) { collect('publishMenu', unit, version, input); return { versao_id: version, revisao: '2' }; },
     async menuDraft(unit, version) {
       collect('menuDraft', unit, version);
       return { cardapio_id: '1', versao_id: version, inicio: '2026-11-26', fim: '2026-11-28', tipo_periodo: 'SEMANAL', revisao: '1', refeicoes: [] };
@@ -175,6 +176,18 @@ test('RF-009 exige revisão e aceita somente alterações de estimativas', async
   assert.equal((await app.fetch(request(path, 'PATCH', { ...changes, substituir: true }))).status, 200);
   assert.deepEqual(calls, [{ name: 'editMenuEstimates', args: ['1', product.id, changes] },
     { name: 'editMenuEstimates', args: ['1', product.id, { ...changes, substituir: true }] }]);
+});
+
+test('RF-009 publica somente com revisão e justificativa na unidade autenticada', async () => {
+  const { app, calls } = fixture();
+  const path = '/cardapios/rascunhos/' + product.id + '/publicar';
+  const input = { revisao: '1', motivo: 'Planejamento revisado' };
+  assert.equal((await app.fetch(new Request(base + path, { method: 'POST' }))).status, 401);
+  assert.equal((await app.fetch(request(path, 'POST', { ...input, estado: 'PUBLICADO' }))).status, 422);
+  const response = await app.fetch(request(path, 'POST', input));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { versao_id: product.id, revisao: '2' });
+  assert.deepEqual(calls, [{ name: 'publishMenu', args: ['1', product.id, input] }]);
 });
 
 test('RN-027 encaminha somente a competência e os dados da transição autenticada', async () => {
