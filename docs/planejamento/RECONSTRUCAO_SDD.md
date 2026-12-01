@@ -10,7 +10,9 @@ A [primeira publicação de cardápio](https://github.com/larabeatrizs/ERP_Resta
 
 Em **Cardápios → Previsão de insumos**, a lista paginada consulta as versões publicadas da unidade e exibe produto, medida e necessidade teórica da versão escolhida. O cenário de navegador verifica nova tentativa após falha, exibição com vírgula decimal e troca de unidade.
 
-O detalhe por dia e prato, a margem por categoria, os saldos e déficits, os alertas ao publicar e a exportação continuam no escopo de RF-010 e RF-009. A carga inicial segue dependente da revisão dos cadastros.
+A previsão também exibe categoria, estoque mínimo e saldo atual dos lotes válidos na unidade, com indicação de cobertura hoje. A comparação exige que a medida da ficha corresponda à medida do estoque. O teste usa lotes que vencem hoje, lotes vencidos e lotes de produto não perecível sem validade.
+
+O saldo projetado descontará os cardápios anteriores ainda não consumidos. Essa etapa depende do registro do consumo por refeição. Detalhe por dia e prato, margem por categoria, alertas ao publicar e exportação continuam no escopo de RF-010 e RF-009. A carga inicial segue dependente da revisão dos cadastros.
 
 ## Continuidade em 30/11/2026
 

@@ -7,7 +7,7 @@ import { ApiError } from '../errors.ts';
 import { isLossConfiguration } from '@erp/contracts';
 import { isStockLossAttachment, isStockLossBatchResult } from '@erp/contracts';
 import { isStockLossReport } from '@erp/contracts';
-import { isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuForecast, isMenuGrade, isMenuMealDishes, isMenuPublication, isPublishedMenuPage } from '@erp/contracts';
+import { isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuForecast, isMenuForecastWithStock, isMenuGrade, isMenuMealDishes, isMenuPublication, isPublishedMenuPage } from '@erp/contracts';
 import { isDishIngredients, isDishRecipe, isDishSearchPage } from '@erp/contracts';
 import { isStockPeriod } from '@erp/contracts';
 
@@ -203,6 +203,12 @@ export function createSupabaseStockSession(env: StockRuntimeEnv, token: string, 
         const result = await client.schema('erp').rpc('cardapio_previsao_insumos', { p_unidade: unit, p_versao: version });
         translate(result.error, result.status);
         if (!isMenuForecast(result.data, version)) unavailable();
+        return result.data;
+      },
+      async menuForecastWithStock(unit, version) {
+        const result = await client.schema('erp').rpc('cardapio_previsao_saldo_atual', { p_unidade: unit, p_versao: version });
+        translate(result.error, result.status);
+        if (!isMenuForecastWithStock(result.data, version)) unavailable();
         return result.data;
       },
       async publishedMenus(unit, cursor) {

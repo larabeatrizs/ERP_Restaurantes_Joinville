@@ -667,6 +667,12 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   }
   await become(1);
   const food = await create({ descricao: 'Peito de frango' });
+  const forecastDates = (await db.query("select (now() at time zone 'America/Sao_Paulo')::date::text as hoje, ((now() at time zone 'America/Sao_Paulo')::date-1)::text as ontem")).rows[0];
+  await confirm((await receive(food.id, { total_nota: null, itens: [
+    line(food.id, { quantidade: '20', validade: forecastDates.hoje }),
+    line(food.id, { quantidade: '90', validade: forecastDates.ontem }),
+    line(food.id, { quantidade: '5' }),
+  ] })).id);
   const packaging = await create({ descricao: 'Copo descartável' });
   await db.exec('reset role');
   const packagingCategory = (await db.query("insert into erp.categoria(unidade_id,descricao,tipo_item) values(1,'Embalagens','DESCARTAVEL') returning id::text")).rows[0].id;
@@ -786,6 +792,12 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   assert.equal(projected.insumos.length, 1);
   assert.equal(projected.insumos[0].produto_id, food.id);
   assert.equal(projected.insumos[0].necessidade, '26.250000');
+  const balanceQuery = unit => `select erp.cardapio_previsao_saldo_atual(${unit},${first.id}) as resultado`;
+  await sqlRejects(balanceQuery(2), 'PT404');
+  const withStock = (await db.query(balanceQuery(1))).rows[0].resultado;
+  assert.deepEqual(withStock.insumos[0], {
+    ...projected.insumos[0], categoria: 'Mercearia', saldo_atual: '25.000000', estoque_minimo: '10.000000',
+  });
   await db.exec('reset role');
   const published = (await db.query('select estado, justificativa, publicado_em from erp.cardapio_versao where id=$1', [first.id])).rows[0];
   assert.equal(published.estado, 'PUBLICADO');
