@@ -118,6 +118,7 @@ test('verificador da fundação confere RLS, grants e escritor restrito no labor
     ['erp_private', 'requisicao_conciliar', 'erp_stock_writer'],
     ['erp_private', 'requisicao_operacao', 'erp_stock_writer'],
     ['erp_private', 'requisicao_painel', 'erp_stock_writer'],
+    ['erp_private', 'requisicao_refeicoes_disponiveis', 'erp_stock_writer'],
     ['erp_private', 'usuario_login_salvar', 'erp_identity_writer'],
   ]);
 });
@@ -459,6 +460,7 @@ test('RLS nas tabelas e somente funções privilegiadas conhecidas com executore
     ['admin_usuarios_servico','erp_user_admin'],
     ['requisicao_operacao','erp_stock_writer'],
     ['requisicao_conciliar','erp_stock_writer'],
+    ['requisicao_refeicoes_disponiveis','erp_stock_writer'],
     ['requisicao_painel','erp_stock_writer'],
     ['perda_painel','erp_stock_writer'],
     ['estoque_periodo_operacao','erp_stock_writer'],

@@ -34,6 +34,43 @@ test('leitura e layout de celular preservam navegação e não oferecem auto con
  await page.setViewportSize({width:360,height:800});await setup(page,{write:false,review:true,rows:[{...row(),solicitante_id:actor}]});await expect(page.getByRole('button',{name:'Conferir #1'})).toHaveCount(0);await expect(page.getByRole('heading',{name:'Retiradas recentes'})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'.git/est002-mobile.png',fullPage:true});
 });
 
+test('EST-002 distribui o item entre refeições publicadas e bloqueia excesso', async ({ page }) => {
+  await setup(page, { write: false, review: true, rows: [row()] });
+  const submitted = [];
+  await page.route('**/conciliacao*', route => {
+    const request = route.request();
+    const date = new URL(request.url()).searchParams.get('data');
+    if (date) return route.fulfill({ json: [
+      { id: '7', cardapio_id: '1', data: date, tipo_refeicao: 'ALMOCO' },
+      { id: '8', cardapio_id: '1', data: date, tipo_refeicao: 'JANTAR' },
+    ] });
+    if (request.method() === 'PUT') {
+      const input = request.postDataJSON();
+      submitted.push(input);
+      return route.fulfill({ json: { item_id: '1', quantidade_retirada: '5.000000', revisao: '2', destinos: input.destinos } });
+    }
+    return route.fulfill({ json: { item_id: '1', quantidade_retirada: '5.000000', revisao: '1', destinos: [] } });
+  });
+  await page.getByRole('button', { name: /Distribuir item #1/ }).click();
+  for (const id of ['7', '8']) {
+    await page.getByLabel('Refeição publicada').selectOption(id);
+    await page.getByRole('button', { name: 'Adicionar refeição' }).click();
+  }
+  await page.getByLabel(/Quantidade para Almoço/).fill('2,25');
+  const dinner = page.getByLabel(/Quantidade para Jantar/);
+  await dinner.fill('3');
+  await page.getByRole('button', { name: 'Salvar distribuição' }).click();
+  await expect(page.getByRole('alert')).toContainText('ultrapassa a quantidade retirada');
+  expect(submitted).toHaveLength(0);
+  await dinner.fill('2,75');
+  await page.getByRole('button', { name: 'Salvar distribuição' }).click();
+  await expect(page.getByText('Distribuição salva.')).toBeVisible();
+  expect(submitted).toEqual([{ revisao: '1', destinos: [
+    { cardapio_refeicao_id: '7', quantidade: '2.25' },
+    { cardapio_refeicao_id: '8', quantidade: '2.75' },
+  ] }]);
+});
+
 test('RF-015 aprova e rejeita perdas de Bucarein, com atualização da fila', async ({ page }) => {
   await setup(page, { unitCode: 'RP-BUCAREIN' });
   const loss = {
