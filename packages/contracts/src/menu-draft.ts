@@ -26,6 +26,22 @@ export interface MenuForecastWithStock extends MenuForecast {
     categoria: string; saldo_atual: string | null; estoque_minimo: string | null;
   })[];
 }
+export interface MenuForecastDetail {
+  versao_id: string; produto_id: string; medida_id: string;
+  linhas: (MenuMeal & { ordem: number; prato_versao_id: string; prato: string; estimadas: number; necessidade: string })[];
+}
+
+export function isMenuForecastDetail(value: unknown, version: string, product: string, measure: string): value is MenuForecastDetail {
+  return isRecord(value) && hasExactFields(value, ['versao_id','produto_id','medida_id','linhas'])
+    && value.versao_id === version && value.produto_id === product && value.medida_id === measure
+    && Array.isArray(value.linhas) && value.linhas.length > 0 && value.linhas.every(row => {
+      if (!isRecord(row)) return false;
+      const { prato_versao_id, prato, estimadas, ordem, necessidade, ...meal } = row;
+      return isMenuMeal(meal) && isStockId(prato_versao_id) && typeof prato === 'string'
+        && positiveInteger(ordem) && typeof estimadas === 'number' && Number.isInteger(estimadas) && estimadas >= 0
+        && isForecastQuantity(necessidade);
+    });
+}
 
 function isForecastEnvelope(value: unknown, version: string): value is Omit<MenuForecast, 'insumos'> & { insumos: unknown[] } {
   return isRecord(value) && hasExactFields(value, ['versao_id','margem_percentual','insumos'])
