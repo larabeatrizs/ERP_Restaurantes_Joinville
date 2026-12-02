@@ -61,6 +61,10 @@ function fixture(options: { authError?: Error; repositoryError?: Error } = {}) {
     async publishMenu(unit, version, input) { collect('publishMenu', unit, version, input); return { versao_id: version, revisao: '2' }; },
     async menuForecast(unit, version) { collect('menuForecast', unit, version); return { versao_id: version, margem_percentual: '5', insumos: [] }; },
     async menuForecastWithStock(unit, version) { collect('menuForecastWithStock', unit, version); return { versao_id: version, margem_percentual: '5', insumos: [] }; },
+    async menuForecastDetail(unit, version, product, measure) {
+      collect('menuForecastDetail', unit, version, product, measure);
+      return { versao_id: version, produto_id: product, medida_id: measure, linhas: [] };
+    },
     async publishedMenus(unit, cursor) { collect('publishedMenus', unit, cursor); return { publicados: [], proximo: null }; },
     async menuDraft(unit, version) {
       collect('menuDraft', unit, version);
@@ -200,12 +204,15 @@ test('RF-010 consulta a previsão por versão publicada e unidade autenticada', 
   assert.equal((await app.fetch(request(path + '?margem=10'))).status, 400);
   assert.equal((await app.fetch(request(path + '?saldo=1&saldo=1'))).status, 400);
   assert.equal((await app.fetch(request(path + '?saldo=0'))).status, 400);
+  assert.equal((await app.fetch(request(path + '?produto=2&medida=0'))).status, 400);
   assert.equal((await app.fetch(request(path, 'POST', {}))).status, 405);
   const response = await app.fetch(request(path));
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { versao_id: product.id, margem_percentual: '5', insumos: [] });
   assert.equal((await app.fetch(request(path + '?saldo=1'))).status, 200);
-  assert.deepEqual(calls, [{ name: 'menuForecast', args: ['1', product.id] }, { name: 'menuForecastWithStock', args: ['1', product.id] }]);
+  assert.equal((await app.fetch(request(path + '?produto=2&medida=3'))).status, 200);
+  assert.deepEqual(calls, [{ name: 'menuForecast', args: ['1', product.id] }, { name: 'menuForecastWithStock', args: ['1', product.id] },
+    { name: 'menuForecastDetail', args: ['1', product.id, '2', '3'] }]);
 });
 
 test('RF-010 lista cardápios publicados com o cursor validado', async () => {

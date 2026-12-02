@@ -794,6 +794,14 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   assert.equal(projected.insumos.length, 1);
   assert.equal(projected.insumos[0].produto_id, food.id);
   assert.equal(projected.insumos[0].necessidade, '26.250000');
+  const detailQuery = unit =>
+    `select erp.cardapio_previsao_detalhe(${unit},${first.id},${food.id},${projected.insumos[0].medida_id}) as resultado`;
+  await sqlRejects(detailQuery(2), 'PT404');
+  const detail = (await db.query(detailQuery(1))).rows[0].resultado;
+  assert.deepEqual(detail.linhas, [{
+    data: '2026-11-25', tipo_refeicao: 'ALMOCO', ordem: 1, prato_versao_id: original,
+    prato: 'Estrogonofe', estimadas: 250, necessidade: '26.250000',
+  }]);
   const balanceQuery = unit => `select erp.cardapio_previsao_saldo_atual(${unit},${first.id}) as resultado`;
   await sqlRejects(balanceQuery(2), 'PT404');
   const withStock = (await db.query(balanceQuery(1))).rows[0].resultado;

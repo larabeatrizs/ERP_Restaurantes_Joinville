@@ -73,6 +73,12 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   if (menuForecast) {
     if (!isStockId(menuForecast)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
     const query = new URL(request.url).searchParams;
+    const product = query.get('produto');
+    const measure = query.get('medida');
+    if (query.size === 2 && isStockId(product) && isStockId(measure)) {
+      if (!session.repository.menuForecastDetail) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Detalhe indisponível.');
+      return reply(await session.repository.menuForecastDetail(unit, menuForecast, product, measure));
+    }
     if (query.size && (query.size !== 1 || query.get('saldo') !== '1')) throw new ApiError(400, 'INVALID_QUERY', 'Filtros inválidos.');
     const forecast = query.has('saldo') ? session.repository.menuForecastWithStock : session.repository.menuForecast;
     if (!forecast) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Previsão indisponível.');

@@ -33,6 +33,13 @@ test('RF-010 exibe a previsão publicada e limpa a consulta ao mudar de unidade'
       return route.fulfill({ json: { publicados: unit === a ? [saved] : [], proximo: null } });
     }
     expect(url.pathname).toBe(`/api/unidades/${a}/cardapios/publicados/${version}/previsao`);
+    if (url.searchParams.has('produto')) {
+      expect(url.search).toBe('?produto=2&medida=3');
+      return route.fulfill({ json: { versao_id: version, produto_id: '2', medida_id: '3', linhas: [
+        { data: '2026-11-25', tipo_refeicao: 'ALMOCO', ordem: 1, prato_versao_id: '6', prato: 'Estrogonofe',
+          estimadas: 250, necessidade: '26.250000' },
+      ] } });
+    }
     expect(url.search).toBe('?saldo=1');
     if (++attempts === 1) return route.fulfill({ status: 503, json: { error: { code: 'TEST' } } });
     return route.fulfill({ json: { versao_id: version, margem_percentual: '5',
@@ -49,6 +56,11 @@ test('RF-010 exibe a previsão publicada e limpa a consulta ao mudar de unidade'
   await expect(row.getByRole('cell', { name: '26,25', exact: true })).toBeVisible();
   await expect(row.getByRole('cell', { name: '25', exact: true })).toBeVisible();
   await expect(row.getByRole('cell', { name: 'Saldo atual insuficiente' })).toBeVisible();
+  await row.getByRole('button', { name: 'Detalhar Peito de frango em kg' }).click();
+  const detail = page.getByRole('table', { name: 'Detalhe por dia e prato' });
+  await expect(detail).toContainText('Estrogonofe');
+  await expect(detail).toContainText('25/11/2026');
+  await expect(detail).toContainText('26,25');
   await page.getByRole('combobox', { name: 'Unidade', exact: true }).selectOption(b);
   await page.getByRole('button', { name: 'Previsão de insumos' }).click();
   await expect(page.getByText('Nenhum cardápio publicado nesta unidade.')).toBeVisible();
