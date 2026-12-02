@@ -32,15 +32,18 @@ test('EST-002 consulta e substitui a distribuição por item com revisão textua
     calls.push([u,id,value]);
     return { item_id: id, quantidade_retirada: '0.300000', revisao: value ? '2' : '1', destinos: value?.destinos ?? [] };
    },
+   async allocationMeals(u,id,date){calls.push([u,id,date]);return [];},
   },
  }));
  const change = { revisao: '1', destinos: [{ cardapio_refeicao_id: '7', quantidade: '0.2' }] };
  assert.equal((await app.fetch(new Request(request(path).url))).status,401);
  assert.equal((await app.fetch(request(path,'POST',change))).status,405);
  assert.equal((await app.fetch(request(path,'PUT',{ ...change, unidade_id: unit }))).status,422);
+ assert.equal((await app.fetch(request(path+'?data=2026-02-30'))).status,400);
  assert.equal((await app.fetch(request(path))).status,200);
  assert.equal((await app.fetch(request(path,'PUT',change))).status,200);
- assert.deepEqual(calls,[[unit,item,undefined],[unit,item,change]]);
+ assert.equal((await app.fetch(request(path+'?data=2026-12-02'))).status,200);
+ assert.deepEqual(calls,[[unit,item,undefined],[unit,item,change],[unit,item,'2026-12-02']]);
 });
 test('contrato rejeita resposta de outra unidade, soma incorreta, data inválida e conferência própria',()=>{
  assert.ok(isWithdrawalPanel(snapshot(),unit));assert.equal(isWithdrawal(row(),'2'),false);

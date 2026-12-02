@@ -1,4 +1,4 @@
-import { isStockId,isWithdrawalAllocationInput,isWithdrawalInput,isWithdrawalReview } from '@erp/contracts';
+import { isIsoDate,isStockId,isWithdrawalAllocationInput,isWithdrawalInput,isWithdrawalReview } from '@erp/contracts';
 import type { WithdrawalFactory } from '../repositories/withdrawal-repository.ts';
 import type { StockRuntimeEnv } from '../repositories/stock-repository.ts';
 import { WithdrawalService } from '../services/withdrawal-service.ts';
@@ -10,11 +10,13 @@ export async function withdrawalController(request:Request,env:StockRuntimeEnv,u
  const token=/^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization')??'')?.[1];
  if(!token)throw new ApiError(401,'UNAUTHORIZED','Entre novamente.');
  if(!isStockId(unit)||(id!==undefined&&!isStockId(id))||(allocationItem!==undefined&&!isStockId(allocationItem)))throw new ApiError(400,'INVALID_ID','Identificador inválido.');
- if(new URL(request.url).search)throw new ApiError(400,'INVALID_QUERY','Filtros não disponíveis neste recurso.');
+ const query=new URL(request.url).searchParams;
+ const date=query.get('data');
+ if(query.size&&(!allocationItem||request.method!=='GET'||query.size!==1||!isIsoDate(date)))throw new ApiError(400,'INVALID_QUERY','Data inválida para a consulta.');
  const session=factory(env,token);await session.authenticate();const service=new WithdrawalService(session.repository);
  let result:unknown;
  if(allocationItem){
-  if(request.method==='GET')result=await service.allocation(unit,allocationItem);
+  if(request.method==='GET')result=date?await service.allocationMeals(unit,allocationItem,date):await service.allocation(unit,allocationItem);
   else{
    const input=await readJson(request);
    if(!isWithdrawalAllocationInput(input))throw new ApiError(422,'INVALID_INPUT','Revise a distribuição entre as refeições.');

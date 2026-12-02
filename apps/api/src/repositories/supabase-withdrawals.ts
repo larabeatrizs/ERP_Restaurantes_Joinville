@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { isRecord,isWithdrawal,isWithdrawalAllocation,isWithdrawalPanel } from '@erp/contracts';
+import { isRecord,isWithdrawal,isWithdrawalAllocation,isWithdrawalMeals,isWithdrawalPanel } from '@erp/contracts';
 import type { Withdrawal,WithdrawalPanel } from '@erp/contracts';
 import type { WithdrawalFactory } from './withdrawal-repository.ts';
 import { ApiError } from '../errors.ts';
@@ -30,6 +30,12 @@ export function withdrawalSession(env:Parameters<WithdrawalFactory>[0],token:str
    const result = await client.schema('erp').rpc('requisicao_conciliar', { p_unidade: unit, p_item: item, p_dados: input ?? null });
    translateError(result.error,result.status);
    if(!isWithdrawalAllocation(result.data,item))unavailable();
+   return result.data;
+  },
+  async allocationMeals(unit, item, date) {
+   const result = await client.schema('erp').rpc('requisicao_refeicoes_disponiveis', { p_unidade: unit, p_item: item, p_data: date });
+   translateError(result.error,result.status);
+   if(!isWithdrawalMeals(result.data))unavailable();
    return result.data;
   }
  }};

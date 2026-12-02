@@ -826,6 +826,9 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
     item_id: item, quantidade_retirada: '5.000000', revisao: '1', destinos: [],
   });
   const allocation = (await db.query(reconcile(input))).rows[0].resultado;
+  const available = (await db.query("select erp.requisicao_refeicoes_disponiveis(1,$1,'2026-11-25') as resultado",[item])).rows[0].resultado;
+  assert.deepEqual(available.map(row => row.id), [extraMeal, meal]);
+  await sqlRejects(`select erp.requisicao_refeicoes_disponiveis(2,${item},'2026-11-25')`, 'PT404');
   assert.deepEqual(allocation, { item_id: item, quantidade_retirada: '5.000000', revisao: '2',
     destinos: [to(meal, '2.000000'), to(extraMeal, '2.500000')] });
   await sqlRejects(reconcile(input), 'PT412');

@@ -97,9 +97,11 @@ Em 01/12, a persistência da conciliação ganhou duas tabelas com isolamento po
 
 ## Rastreabilidade e verificação
 
+Em 02/12, a tela **Requisições rápidas** ganhou a ação **Distribuir item** para conferentes distintos do solicitante. A busca começa na data da retirada e pode consultar outras datas para distribuir o mesmo item. O navegador valida o total antes do envio, e o banco revalida destinos, revisão e saldo da quantidade retirada. A jornada autenticada com dados reais continua pendente.
+
 | Critério | Artefato atual | Limite |
 | --- | --- | --- |
-| DOM-05: 1:N e soma limitada | Contrato, API e transação exercitados em `apps/api/src/withdrawal-http.test.ts` e `tests/database/estoque.test.mjs` | Tela e jornada autenticada no staging pendentes |
+| DOM-05: 1:N e soma limitada | API e transação em `apps/api/src/withdrawal-http.test.ts` e `tests/database/estoque.test.mjs`; tela em `tests/browser/requisicoes.spec.mjs` | Jornada autenticada no staging pendente |
 | RNF-002: unidade do destino | Contexto validado e testes de refeição ausente/outra filial | Não comprova RLS ou autorização HTTP |
 | Precisão/excesso/payload | Testes de 0.1+0.2, um milionésimo excedente, máximo decimal, duplicidade e autoridade injetada | Sem banco conectado ou movimento novo |
 | RN-008/011: baixa única | Requisitos da próxima C2 acima | Ainda não implementada |

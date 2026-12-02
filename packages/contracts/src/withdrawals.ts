@@ -1,5 +1,7 @@
 import { isRecord } from './index.ts';
 import { hasExactFields, isStockDecimal, isStockId, isIsoDate } from './stock.ts';
+import { mealTypes } from './calendar.ts';
+import type { MealType } from './calendar.ts';
 
 const uuid = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
 export interface WithdrawalInput { produto_id: string; quantidade: string; retirado_por: string; chave: string }
@@ -50,6 +52,16 @@ export interface WithdrawalAllocationInput {
 export interface WithdrawalAllocation extends WithdrawalAllocationInput {
   item_id: string;
   quantidade_retirada: string;
+}
+export interface WithdrawalMeal {
+  id: string; cardapio_id: string; data: string; tipo_refeicao: MealType;
+}
+
+export function isWithdrawalMeals(value: unknown): value is WithdrawalMeal[] {
+  return Array.isArray(value) && value.every(row => isRecord(row)
+    && hasExactFields(row, ['id','cardapio_id','data','tipo_refeicao'])
+    && isStockId(row.id) && isStockId(row.cardapio_id) && isIsoDate(row.data)
+    && mealTypes.some(type => type === row.tipo_refeicao));
 }
 
 export function isWithdrawalAllocation(value: unknown, item: string): value is WithdrawalAllocation {

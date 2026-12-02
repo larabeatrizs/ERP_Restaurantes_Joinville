@@ -1,4 +1,5 @@
-import { isRecord, isPositiveBigint } from '@erp/contracts';
+import { isRecord, isPositiveBigint, isWithdrawalAllocation, isWithdrawalMeals } from '@erp/contracts';
+import type { WithdrawalAllocationInput } from '@erp/contracts';
 import { isStockPeriod } from '@erp/contracts';
 import type { StockPeriodChange } from '@erp/contracts';
 import { isImportedProducts, isStockAlerts, isStockExpiry, isStockLedger } from '@erp/contracts';
@@ -176,6 +177,21 @@ export class StockApi {
   async importedProducts(unit:string,q='',offset=0):Promise<ImportedProducts>{const data=await this.request(unit,`/produtos-importados?${new URLSearchParams({q,offset:String(offset)})}`);if(!isImportedProducts(data))throw new RequestError(503);return data;}
   async completeImportedProduct(unit:string,id:string,input:ProdutoInput):Promise<Product>{if(!isPositiveBigint(id))throw new RequestError(422);const data=await this.request(unit,`/produtos-importados/${id}/concluir`,input);if(!isRecord(data.produto)||typeof data.produto.id!=='string'||typeof data.produto.revisao!=='string')throw new RequestError(503);return data.produto as unknown as Product;}
   async withdrawals(unit:string):Promise<WithdrawalPanel>{const data=await this.request(unit,'/requisicoes');if(!isWithdrawalPanel(data,unit))throw new RequestError(503);return data;}
+  async withdrawalAllocation(unit: string, item: string, input?: WithdrawalAllocationInput) {
+    if (!isStockId(item)) throw new RequestError(400);
+    const path = `/requisicoes/itens/${item}/conciliacao`;
+    const data = input ? await this.request(unit, path, input, 'PUT') : await this.request(unit, path);
+    if (!isWithdrawalAllocation(data, item)) throw new RequestError(503);
+    return data;
+  }
+
+  async withdrawalMeals(unit: string, item: string, date: string) {
+    if (!isStockId(item)) throw new RequestError(400);
+    const response = await this.requestResponse(unit, `/requisicoes/itens/${item}/conciliacao?${new URLSearchParams({ data: date })}`);
+    const data: unknown = await response.json();
+    if (!isWithdrawalMeals(data)) throw new RequestError(503);
+    return data;
+  }
   async registerWithdrawal(unit:string,input:WithdrawalInput):Promise<Withdrawal>{const data=await this.request(unit,'/requisicoes',input);if(!isWithdrawal(data.requisicao,unit))throw new RequestError(503);return data.requisicao;}
   async reviewWithdrawal(unit:string,id:string,input:WithdrawalReview):Promise<Withdrawal>{if(!isPositiveBigint(id))throw new RequestError(422);const data=await this.request(unit,`/requisicoes/${id}/conferencia`,input);if(!isWithdrawal(data.requisicao,unit)||data.requisicao.id!==id)throw new RequestError(503);return data.requisicao;}
   constructor(private token: () => Promise<string | undefined>) {}

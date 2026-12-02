@@ -11,4 +11,8 @@ export class WithdrawalService {
   if (!this.repository.allocation) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Conciliação indisponível.');
   return this.repository.allocation(unit, item, input);
  }
+ allocationMeals(unit: string, item: string, date: string) {
+  if (!this.repository.allocationMeals) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Refeições indisponíveis.');
+  return this.repository.allocationMeals(unit, item, date);
+ }
 }
