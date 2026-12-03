@@ -882,6 +882,13 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   assert.deepEqual((await db.query(reconcile())).rows[0].resultado, replaced);
   await become(1);
   assert.deepEqual(await rpc('saldos'), before);
+  const traceLot = unit => `select erp.estoque_rastrear_lote(${unit},${withdrawn.itens[0].lote_id}) as resultado`;
+  const trace = (await db.query(traceLot(1))).rows[0].resultado;
+  assert.equal(trace.fornecedor, 'Fornecedor sintético');
+  assert.equal(trace.nota_fiscal, 'NF-SINTETICA-001');
+  assert.deepEqual(trace.refeicoes, [{ refeicao_id: extraMeal, cardapio_id: menu,
+    data: '2026-11-18', tipo_refeicao: 'ALMOCO', quantidade: '5.000000' }]);
+  await sqlRejects(traceLot(2), 'PT404');
   await db.exec('reset role');
   const published = (await db.query('select estado, justificativa, publicado_em from erp.cardapio_versao where id=$1', [first.id])).rows[0];
   assert.equal(published.estado, 'PUBLICADO');

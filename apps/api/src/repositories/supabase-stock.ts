@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { isImportedProducts, isStockAlerts, isStockExpiry, isStockLedger, isStockLossPanel, isStockLossRegistrationContext } from '@erp/contracts';
+import { isImportedProducts, isStockAlerts, isStockExpiry, isStockLedger, isStockLossPanel, isStockLossRegistrationContext, isStockLotTrace } from '@erp/contracts';
 import { isEntradaInput, isEntradaItemInput, isIsoDate, isProdutoInput, isRecord, isStockDecimal, isStockId, isStorageType, isText, productInputFields } from '@erp/contracts';
 import type { CatalogProduct, Product, Receipt, ReceiptItem, StockBalance, StockContext } from '@erp/contracts';
 import type { StockRuntimeEnv, StockSession } from './stock-repository.ts';
@@ -227,6 +227,12 @@ export function createSupabaseStockSession(env: StockRuntimeEnv, token: string, 
         });
         translate(result.error, result.status);
         if (!isMenuForecastDetail(result.data, version, product, measure)) unavailable();
+        return result.data;
+      },
+      async lotTrace(unit, lot) {
+        const result = await client.schema('erp').rpc('estoque_rastrear_lote', { p_unidade: unit, p_lote: lot });
+        translate(result.error, result.status);
+        if (!isStockLotTrace(result.data, lot)) unavailable();
         return result.data;
       },
       async publishedMenus(unit, cursor) {
