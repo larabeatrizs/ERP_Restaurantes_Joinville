@@ -14,7 +14,9 @@ A previsão também exibe categoria, estoque mínimo e saldo atual dos lotes vá
 
 Em 02/12, o detalhe por produto passou a exibir dia, refeição, prato vinculado, refeições estimadas e necessidade por linha. O total é arredondado depois da soma, e cada linha mostra até seis casas decimais.
 
-O saldo projetado descontará os cardápios anteriores ainda não consumidos. Essa etapa depende de identificar quando o consumo da refeição está concluído. A distribuição de uma retirada pode ser parcial. Margem por categoria, alertas ao publicar e exportação continuam no escopo de RF-010 e RF-009. A carga inicial segue dependente da revisão dos cadastros.
+Em 03/12, a tela passou a oferecer exportação CSV da previsão do cardápio e do detalhe por produto. Os arquivos identificam a unidade e o período e preservam as quantidades decimais. O CSV do resumo registra apenas os saldos e indicadores disponíveis na tela.
+
+O saldo projetado descontará os cardápios anteriores ainda não consumidos. A distribuição de uma retirada pode ser parcial. O DRS não determina o evento e o papel responsáveis por indicar conclusão do consumo de uma refeição; essa decisão precede o cálculo do saldo projetado e o alerta de disponibilidade ao publicar. Margem por categoria continua no escopo de RF-010. A carga inicial segue dependente da revisão dos cadastros.
 
 ## Continuidade em 30/11/2026
 

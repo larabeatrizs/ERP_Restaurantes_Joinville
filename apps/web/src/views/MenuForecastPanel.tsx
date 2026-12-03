@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from 'react';
+import { csvDocument } from '@erp/contracts';
 import type { MenuDraftSummary, MenuForecastDetail, MenuForecastWithStock, PublishedMenuPage } from '@erp/contracts';
 import { RequestError } from '../services/api.ts';
 import type { StockApi } from '../services/stock-api.ts';
@@ -17,16 +18,31 @@ function quantityLabel(value: string) {
 }
 
 function stockCoverage(row: MenuForecastWithStock['insumos'][number]) {
-  if (row.saldo_atual === null) return <span className="muted">Medida diferente da usada no estoque</span>;
-  const toMillionths = (value: string) => BigInt(value.replace('.', ''));
-  return toMillionths(row.saldo_atual) < toMillionths(row.necessidade)
-    ? <span className="error">Saldo atual insuficiente</span>
+  if (row.saldo_atual === null) return 'Medida diferente da usada no estoque';
+  return BigInt(row.saldo_atual.replace('.', '')) < BigInt(row.necessidade.replace('.', ''))
+    ? 'Saldo atual insuficiente'
     : 'Saldo atual cobre a previsão';
 }
 
-function ForecastDetail({ api, unit, version, product, measure, label }: {
-  api: StockApi; unit: string; version: string; product: string; measure: string; label: string;
+function csvQuantity(value: string | null) {
+  return value?.replace('.', ',') ?? '';
+}
+
+function downloadForecast(name: string, headers: string[], rows: string[][]) {
+  const url = URL.createObjectURL(new Blob([csvDocument([headers, ...rows])], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const forecastHeaders = ['Unidade', 'Cardápio', 'Início', 'Fim', 'Margem (%)'];
+
+function ForecastDetail({ api, unit, version, row, metadata }: {
+  api: StockApi; unit: string; version: string; row: MenuForecastWithStock['insumos'][number]; metadata: string[];
 }) {
+  const { produto_id: product, medida_id: measure, medida: label } = row;
   const [detail, setDetail] = useState<MenuForecastDetail>();
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -40,7 +56,14 @@ function ForecastDetail({ api, unit, version, product, measure, label }: {
   if (error) return <><p role="alert" className="notice error">Não foi possível consultar o detalhe.</p>
     <button type="button" onClick={() => { setError(false); setRetry(value => value + 1); }}>Tentar novamente</button></>;
   if (!detail) return <Skeleton label="Consultando detalhe por refeição…" />;
-  return <table aria-label="Detalhe por dia e prato">
+  return <>
+  <button type="button" onClick={() => downloadForecast(
+    `previsao-${version}-produto-${product}-medida-${measure}.csv`,
+    [...forecastHeaders, 'Produto', 'Categoria', 'Medida', 'Data', 'Refeição', 'Prato', 'Refeições estimadas', 'Necessidade'],
+    detail.linhas.map(line => [...metadata, row.produto, row.categoria, label, line.data, mealLabels[line.tipo_refeicao],
+      line.prato, String(line.estimadas), csvQuantity(line.necessidade)]),
+  )}>Exportar detalhe em CSV</button>
+  <table aria-label="Detalhe por dia e prato">
     <thead><tr><th scope="col">Data</th><th scope="col">Refeição</th><th scope="col">Prato</th>
       <th scope="col">Refeições estimadas</th><th scope="col">Necessidade ({label})</th></tr></thead>
     <tbody>{detail.linhas.map(row => <tr key={`${row.data}:${row.tipo_refeicao}:${row.ordem}`}>
@@ -48,10 +71,10 @@ function ForecastDetail({ api, unit, version, product, measure, label }: {
       <td className="numeric">{row.estimadas.toLocaleString('pt-BR')}</td>
       <td className="numeric">{quantityLabel(row.necessidade)}</td>
     </tr>)}</tbody>
-  </table>;
+  </table></>;
 }
 
-export function MenuForecastPanel({ api, unit }: { api: StockApi; unit: string }) {
+export function MenuForecastPanel({ api, unit, unitName }: { api: StockApi; unit: string; unitName: string }) {
   const [cursors, setCursors] = useState<string[]>([]);
   const [selected, setSelected] = useState<MenuDraftSummary>();
   const [page, setPage] = useState<PublishedMenuPage>();
@@ -81,6 +104,10 @@ export function MenuForecastPanel({ api, unit }: { api: StockApi; unit: string }
     setError('');
   }
 
+  const metadata = selected && forecast
+    ? [unitName, selected.cardapio_id, selected.inicio, selected.fim, forecast.margem_percentual]
+    : [];
+
   return <section className="card" aria-label="Previsão de insumos">
     <div className="section-heading">
       <h2>{selected ? 'Previsão de insumos' : 'Cardápios publicados'}</h2>
@@ -93,6 +120,12 @@ export function MenuForecastPanel({ api, unit }: { api: StockApi; unit: string }
       <button type="button" onClick={() => { prepareRead(); setRetry(value => value + 1); }}>Tentar novamente</button></>}
     {!loading && !error && (selected ? forecast && <>
       <p>Cardápio #{selected.cardapio_id} · {periodLabel(selected)} · Margem de {forecast.margem_percentual}%</p>
+      {!!forecast.insumos.length && <button type="button" onClick={() => downloadForecast(
+        `previsao-cardapio-${selected.versao_id}.csv`,
+        [...forecastHeaders, 'Produto', 'Categoria', 'Medida', 'Necessidade prevista', 'Saldo atual', 'Estoque mínimo', 'Cobertura hoje'],
+        forecast.insumos.map(row => [...metadata, row.produto, row.categoria, row.medida, csvQuantity(row.necessidade),
+          csvQuantity(row.saldo_atual), csvQuantity(row.estoque_minimo), stockCoverage(row)]),
+      )}>Exportar previsão em CSV</button>}
       {!!forecast.insumos.length && <p className="hint">O saldo atual considera os lotes válidos hoje na unidade.</p>}
       {forecast.insumos.length ? <div className="table-wrap" role="region" aria-label="Necessidade de insumos" tabIndex={0}>
         <table>
@@ -101,18 +134,18 @@ export function MenuForecastPanel({ api, unit }: { api: StockApi; unit: string }
             <th scope="col">Cobertura hoje</th><th scope="col">Ação</th></tr></thead>
           <tbody>{forecast.insumos.map(row => {
             const key = `${row.produto_id}:${row.medida_id}`;
+            const coverage = stockCoverage(row);
             return <Fragment key={key}><tr>
             <td>{row.produto}</td><td>{row.categoria}</td><td>{row.medida}</td>
             <td className="numeric">{quantityLabel(row.necessidade)}</td>
             <td className="numeric">{row.saldo_atual === null ? '—' : quantityLabel(row.saldo_atual)}</td>
             <td className="numeric">{row.estoque_minimo === null ? '—' : quantityLabel(row.estoque_minimo)}</td>
-            <td>{stockCoverage(row)}</td>
+            <td className={row.saldo_atual === null ? 'muted' : coverage === 'Saldo atual insuficiente' ? 'error' : undefined}>{coverage}</td>
             <td><button type="button" aria-expanded={expanded === key}
               aria-label={`Detalhar ${row.produto} em ${row.medida}`}
               onClick={() => setExpanded(expanded === key ? undefined : key)}>Detalhes</button></td>
           </tr>{expanded === key && <tr><td colSpan={8}>
-            <ForecastDetail api={api} unit={unit} version={selected.versao_id} product={row.produto_id}
-              measure={row.medida_id} label={row.medida} />
+            <ForecastDetail api={api} unit={unit} version={selected.versao_id} row={row} metadata={metadata} />
           </td></tr>}</Fragment>;
           })}</tbody>
         </table>
