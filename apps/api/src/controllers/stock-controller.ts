@@ -266,6 +266,11 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   if (route === 'estoque/extrato') return reply(await service.ledger(unit, ledgerQuery(new URL(request.url))));
   if (route === 'estoque/rastreabilidade') {
     const query = new URL(request.url).searchParams;
+    const meal = Object.fromEntries(query);
+    if (query.size === 2 && isMenuMeal(meal)) {
+      if (!session.repository.mealTrace) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Rastreabilidade indisponível.');
+      return reply(await session.repository.mealTrace(unit, meal));
+    }
     const lot = query.get('lote');
     if (query.size !== 1 || !isStockId(lot)) throw new ApiError(400, 'INVALID_QUERY', 'Selecione um lote válido.');
     if (!session.repository.lotTrace) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Rastreabilidade indisponível.');

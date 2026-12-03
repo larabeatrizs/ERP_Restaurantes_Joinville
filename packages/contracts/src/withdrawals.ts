@@ -60,6 +60,22 @@ export interface StockLotTrace {
   lote_id: string; lote: string; produto: string; medida: string; fornecedor: string; nota_fiscal: string;
   refeicoes: { refeicao_id: string; cardapio_id: string; data: string; tipo_refeicao: MealType; quantidade: string }[];
 }
+export interface StockMealTrace {
+  data: string; tipo_refeicao: MealType;
+  lotes: (Omit<StockLotTrace, 'refeicoes'> & { cardapio_id: string; refeicao_id: string; quantidade: string })[];
+}
+
+export function isStockMealTrace(value: unknown, date: string, meal: MealType): value is StockMealTrace {
+  return isRecord(value) && hasExactFields(value, ['data','tipo_refeicao','lotes'])
+    && value.data === date && value.tipo_refeicao === meal && Array.isArray(value.lotes)
+    && value.lotes.every(row => {
+      if (!isRecord(row)) return false;
+      const { cardapio_id, refeicao_id, quantidade, ...lot } = row;
+      return isStockId(lot.lote_id) && isStockLotTrace({ ...lot, refeicoes: [] }, lot.lote_id)
+        && isStockId(cardapio_id) && isStockId(refeicao_id)
+        && typeof quantidade === 'string' && /^\d+\.\d{6}$/.test(quantidade);
+    });
+}
 
 export function isStockLotTrace(value: unknown, lot: string): value is StockLotTrace {
   return isRecord(value) && hasExactFields(value, ['lote_id','lote','produto','medida','fornecedor','nota_fiscal','refeicoes'])

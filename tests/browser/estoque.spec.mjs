@@ -406,7 +406,15 @@ test('RF-024 consulta origem e refeições vinculadas ao lote', async ({ page })
     lote: 'L-TESTE', validade: null, camara_id: '14', local: 'Seco', quantidade: '15', valor_unitario: '4' };
   await setup(page, { balances: [balance] });
   await page.route('**/estoque/rastreabilidade?*', route => {
-    expect(new URL(route.request().url()).searchParams.get('lote')).toBe('20');
+    const query = new URL(route.request().url()).searchParams;
+    if (query.has('data')) {
+      expect(Object.fromEntries(query)).toEqual({ data: '2026-11-25', tipo_refeicao: 'ALMOCO' });
+      return route.fulfill({ json: { data: '2026-11-25', tipo_refeicao: 'ALMOCO', lotes: [
+        { lote_id: '20', lote: 'L-TESTE', produto: 'Arroz branco', medida: 'kg', fornecedor: 'Fornecedor sintético',
+          nota_fiscal: 'NF-123', refeicao_id: '9', cardapio_id: '5', quantidade: '5.000000' },
+      ] } });
+    }
+    expect(query.get('lote')).toBe('20');
     return route.fulfill({ json: { lote_id: '20', lote: 'L-TESTE', produto: 'Arroz branco', medida: 'kg',
       fornecedor: 'Fornecedor sintético', nota_fiscal: 'NF-123', refeicoes: [
         { refeicao_id: '9', cardapio_id: '5', data: '2026-11-25', tipo_refeicao: 'ALMOCO', quantidade: '5.000000' },
@@ -418,6 +426,12 @@ test('RF-024 consulta origem e refeições vinculadas ao lote', async ({ page })
   await expect(report).toContainText('Fornecedor sintético');
   await expect(report).toContainText('NF-123');
   await expect(report.getByRole('row').filter({ hasText: 'Almoço' })).toContainText('25/11/2026');
+  await report.getByRole('button', { name: 'Fechar relatório' }).click();
+  await page.getByLabel('Data da refeição').fill('2026-11-25');
+  await page.getByRole('button', { name: 'Rastrear lotes da refeição' }).click();
+  const inverse = page.getByRole('dialog', { name: 'Relatório de rastreabilidade da refeição' });
+  await expect(inverse).toContainText('Almoço em 25/11/2026');
+  await expect(inverse.getByRole('row').filter({ hasText: 'L-TESTE' })).toContainText('NF-123');
 });
 
 test('medidas cadastra fator exato em português e reabre null sem alterar precisão',async({page})=>{

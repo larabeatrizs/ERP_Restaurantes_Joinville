@@ -889,6 +889,17 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   assert.deepEqual(trace.refeicoes, [{ refeicao_id: extraMeal, cardapio_id: menu,
     data: '2026-11-18', tipo_refeicao: 'ALMOCO', quantidade: '5.000000' }]);
   await sqlRejects(traceLot(2), 'PT404');
+  const traceMeal = (unit = 1, date = '2026-11-18', type = 'ALMOCO') =>
+    `select erp.estoque_rastrear_refeicao(${unit},'${date}','${type}') as resultado`;
+  const inverse = (await db.query(traceMeal())).rows[0].resultado;
+  assert.deepEqual(inverse.lotes, [{
+    cardapio_id: menu, refeicao_id: extraMeal, lote_id: trace.lote_id, lote: trace.lote,
+    produto: trace.produto, medida: trace.medida, fornecedor: trace.fornecedor,
+    nota_fiscal: trace.nota_fiscal, quantidade: '5.000000',
+  }]);
+  assert.deepEqual((await db.query(traceMeal(1, '2026-11-25'))).rows[0].resultado.lotes, []);
+  await sqlRejects(traceMeal(2), 'PT404');
+  await sqlRejects(traceMeal(1, '2026-11-18', 'INVALIDA'), 'PT422');
   await db.exec('reset role');
   const published = (await db.query('select estado, justificativa, publicado_em from erp.cardapio_versao where id=$1', [first.id])).rows[0];
   assert.equal(published.estado, 'PUBLICADO');

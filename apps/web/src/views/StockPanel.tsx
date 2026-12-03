@@ -5,7 +5,7 @@ import { SupplierApi } from '../services/supplier-api.ts';
 import { CalendarApi } from '../services/calendar-api.ts';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import type { StockContext, StockBalance, StockLossReportFilter, StockLossReportQuery, UnitSummary } from '@erp/contracts';
-import { filterBalances, balancesCsv, isStockLossReportQuery, stockLossReportFilterFields } from '@erp/contracts';
+import { filterBalances, balancesCsv, isMenuMeal, isStockLossReportQuery, mealTypes, stockLossReportFilterFields } from '@erp/contracts';
 import { SettingsApi } from '../services/api.ts';
 import { StockApi, decimalLabel, stockError } from '../services/stock-api.ts';
 import { workspacePages } from './Workspace.tsx';
@@ -130,7 +130,9 @@ function Balances({ api, unit, unitName, userName, canConsolidateLosses }: {
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [query, setQuery] = useState('');
-  const [consultation, setConsultation] = useState<'valor' | 'validade' | 'minimo' | 'perdas' | 'rastreio'>();
+  const [consultation, setConsultation] = useState<'valor' | 'validade' | 'minimo' | 'perdas' | 'rastreio' | 'refeicao'>();
+  const [traceDate, setTraceDate] = useState('');
+  const [traceType, setTraceType] = useState('ALMOCO');
   const [lossPeriod, setLossPeriod] = useState<StockLossReportQuery['periodicidade']>('mensal');
   const [lossDate, setLossDate] = useState('');
   const [consolidatedLosses, setConsolidatedLosses] = useState(false);
@@ -180,6 +182,28 @@ function Balances({ api, unit, unitName, userName, canConsolidateLosses }: {
     }
   }
 
+  async function traceMeal() {
+    const meal = { data: traceDate, tipo_refeicao: traceType };
+    if (!isMenuMeal(meal)) {
+      setReportError('Informe uma data e uma refeição válidas.');
+      return;
+    }
+    setConsultation('refeicao');
+    setReportError('');
+    try {
+      const trace = await api.mealTrace(unit, meal);
+      setReport(createConsultationReport('Rastreabilidade da refeição', unitName,
+        `${mealLabels[trace.tipo_refeicao]} em ${dateLabel(trace.data)} · Vínculos das requisições rápidas`,
+        ['Cardápio', 'Produto', 'Lote', 'Fornecedor', 'Nota fiscal', 'Medida', 'Quantidade vinculada'],
+        trace.lotes.map(lot => [`#${lot.cardapio_id}`, lot.produto, lot.lote,
+          lot.fornecedor, lot.nota_fiscal, lot.medida, decimalLabel(lot.quantidade)])));
+    } catch (reason) {
+      setReportError(stockError(reason));
+    } finally {
+      setConsultation(undefined);
+    }
+  }
+
   async function openLossReport() {
     const filters = Object.fromEntries(Object.entries(lossFilters).map(([field, value]) => [field, value.trim()]).filter(([, value]) => value));
     const period = { inicio: lossPeriod === 'mensal' ? `${lossDate}-01` : `${lossDate}-01-01`, periodicidade: lossPeriod,
@@ -212,6 +236,16 @@ function Balances({ api, unit, unitName, userName, canConsolidateLosses }: {
       <button disabled={!!consultation} onClick={() => void openConsultation('validade')}>{consultation === 'validade' ? 'Consultando vencimentos…' : 'Consultar vencimentos'}</button>
       <button disabled={!!consultation} onClick={() => void openConsultation('minimo')}>{consultation === 'minimo' ? 'Consultando mínimo…' : 'Consultar estoque mínimo'}</button>
     </div>
+    <form className="filters" aria-label="Rastreabilidade por refeição" onSubmit={event => {
+      event.preventDefault(); if (!consultation) void traceMeal();
+    }}>
+      <label className="field">Data da refeição<input type="date" required value={traceDate}
+        disabled={!!consultation} onChange={event => setTraceDate(event.target.value)} /></label>
+      <label className="field">Refeição<select value={traceType} disabled={!!consultation} onChange={event => setTraceType(event.target.value)}>
+        {mealTypes.map(type => <option key={type} value={type}>{mealLabels[type]}</option>)}
+      </select></label>
+      <button disabled={!!consultation}>{consultation === 'refeicao' ? 'Consultando lotes…' : 'Rastrear lotes da refeição'}</button>
+    </form>
     <form className="filters" aria-label="Consulta de perdas" onSubmit={event => { event.preventDefault(); void openLossReport(); }}>
       <label className="field"><span id="perdas-periodicidade-label">Periodicidade das perdas</span>
         <select aria-labelledby="perdas-periodicidade-label" value={lossPeriod} disabled={!!consultation}
