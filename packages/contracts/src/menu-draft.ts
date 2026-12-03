@@ -17,7 +17,7 @@ export interface MenuPublicationInput { revisao: string; motivo: string }
 export interface MenuPublication { versao_id: string; revisao: string }
 export interface MenuForecast {
   versao_id: string;
-  margem_percentual: '5';
+  margem_percentual: string;
   insumos: { produto_id: string; produto: string; medida_id: string; medida: string; necessidade: string }[];
 }
 
@@ -45,7 +45,9 @@ export function isMenuForecastDetail(value: unknown, version: string, product: s
 
 function isForecastEnvelope(value: unknown, version: string): value is Omit<MenuForecast, 'insumos'> & { insumos: unknown[] } {
   return isRecord(value) && hasExactFields(value, ['versao_id','margem_percentual','insumos'])
-    && value.versao_id === version && value.margem_percentual === '5' && Array.isArray(value.insumos);
+    && value.versao_id === version && typeof value.margem_percentual === 'string'
+    && /^(?:100(?:\.0{1,2})?|(?:0|[1-9][0-9]?)(?:\.\d{1,2})?)$/.test(value.margem_percentual)
+    && Array.isArray(value.insumos);
 }
 
 function isForecastQuantity(value: unknown): value is string {

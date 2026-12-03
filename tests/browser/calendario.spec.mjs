@@ -37,13 +37,13 @@ test('RF-010 exibe a previsão publicada e limpa a consulta ao mudar de unidade'
       expect(url.search).toBe('?produto=2&medida=3');
       return route.fulfill({ json: { versao_id: version, produto_id: '2', medida_id: '3', linhas: [
         { data: '2026-11-25', tipo_refeicao: 'ALMOCO', ordem: 1, prato_versao_id: '6', prato: 'Estrogonofe',
-          estimadas: 250, necessidade: '26.250000' },
+          estimadas: 250, necessidade: '27.062500' },
       ] } });
     }
     expect(url.search).toBe('?saldo=1');
     if (++attempts === 1) return route.fulfill({ status: 503, json: { error: { code: 'TEST' } } });
-    return route.fulfill({ json: { versao_id: version, margem_percentual: '5',
-      insumos: [{ produto_id: '2', produto: 'Peito de frango', medida_id: '3', medida: 'kg', necessidade: '26.250000',
+    return route.fulfill({ json: { versao_id: version, margem_percentual: '8.25',
+      insumos: [{ produto_id: '2', produto: 'Peito de frango', medida_id: '3', medida: 'kg', necessidade: '27.062500',
         categoria: '=Alimentos', saldo_atual: '25.000000', estoque_minimo: '10.000000' }] } });
   });
   await page.getByRole('link', { name: 'Cardápios', exact: true }).click();
@@ -51,25 +51,25 @@ test('RF-010 exibe a previsão publicada e limpa a consulta ao mudar de unidade'
   await page.getByRole('button', { name: 'Ver previsão do cardápio #34' }).click();
   await expect(page.getByRole('alert')).toContainText('Não foi possível concluir a consulta.');
   await page.getByRole('button', { name: 'Tentar novamente' }).click();
-  await expect(page.getByText('Margem de 5%', { exact: false })).toBeVisible();
+  await expect(page.getByText('Margem de 8,25%', { exact: false })).toBeVisible();
   const row = page.getByRole('row').filter({ hasText: 'Peito de frango' });
-  await expect(row.getByRole('cell', { name: '26,25', exact: true })).toBeVisible();
+  await expect(row.getByRole('cell', { name: '27,0625', exact: true })).toBeVisible();
   await expect(row.getByRole('cell', { name: '25', exact: true })).toBeVisible();
   await expect(row.getByRole('cell', { name: 'Saldo atual insuficiente' })).toBeVisible();
   const summaryDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exportar previsão em CSV' }).click();
   const summaryCsv = await readFile(await (await summaryDownload).path(), 'utf8');
   expect(summaryCsv).toContain('"Unidade sintética A";"34"');
-  expect(summaryCsv).toContain('"Peito de frango";"\'=Alimentos";"kg";"26,250000";"25,000000"');
+  expect(summaryCsv).toContain('"Peito de frango";"\'=Alimentos";"kg";"27,062500";"25,000000"');
   await row.getByRole('button', { name: 'Detalhar Peito de frango em kg' }).click();
   const detail = page.getByRole('table', { name: 'Detalhe por dia e prato' });
   await expect(detail).toContainText('Estrogonofe');
   await expect(detail).toContainText('25/11/2026');
-  await expect(detail).toContainText('26,25');
+  await expect(detail).toContainText('27,0625');
   const detailDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exportar detalhe em CSV' }).click();
   const detailCsv = await readFile(await (await detailDownload).path(), 'utf8');
-  expect(detailCsv).toContain('"2026-11-25";"Almoço";"Estrogonofe";"250";"26,250000"');
+  expect(detailCsv).toContain('"2026-11-25";"Almoço";"Estrogonofe";"250";"27,062500"');
   await page.getByRole('combobox', { name: 'Unidade', exact: true }).selectOption(b);
   await page.getByRole('button', { name: 'Previsão de insumos' }).click();
   await expect(page.getByText('Nenhum cardápio publicado nesta unidade.')).toBeVisible();
