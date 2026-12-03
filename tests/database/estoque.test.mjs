@@ -808,6 +808,13 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   assert.deepEqual(withStock.insumos[0], {
     ...projected.insumos[0], categoria: 'Mercearia', saldo_atual: '25.000000', estoque_minimo: '10.000000',
   });
+  await db.exec(`reset role; insert into erp.parametro_unidade(unidade_id,modo_saida,margem_percentual,motivo_alteracao)
+    values (1,'POSTERIOR',8.25,'Margem sintética da previsão'),(2,'POSTERIOR',30,'Margem sintética de outra unidade')`);
+  await become(7);
+  const adjusted = (await db.query(balanceQuery(1))).rows[0].resultado;
+  assert.equal(adjusted.margem_percentual, '8.25');
+  assert.equal(adjusted.insumos[0].necessidade, '27.062500');
+  assert.equal((await db.query(detailQuery(1))).rows[0].resultado.linhas[0].necessidade, '27.062500');
   await withdrawalSetup();
   const withdrawn = (await withdrawal('registrar', withdrawalInput(food.id))).requisicao;
   const item = withdrawn.itens[0].id;

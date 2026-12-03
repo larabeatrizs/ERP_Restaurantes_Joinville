@@ -105,7 +105,7 @@ export function MenuForecastPanel({ api, unit, unitName }: { api: StockApi; unit
   }
 
   const metadata = selected && forecast
-    ? [unitName, selected.cardapio_id, selected.inicio, selected.fim, forecast.margem_percentual]
+    ? [unitName, selected.cardapio_id, selected.inicio, selected.fim, csvQuantity(forecast.margem_percentual)]
     : [];
 
   return <section className="card" aria-label="Previsão de insumos">
@@ -119,7 +119,7 @@ export function MenuForecastPanel({ api, unit, unitName }: { api: StockApi; unit
     {error && <><p role="alert" className="notice error">{error}</p>
       <button type="button" onClick={() => { prepareRead(); setRetry(value => value + 1); }}>Tentar novamente</button></>}
     {!loading && !error && (selected ? forecast && <>
-      <p>Cardápio #{selected.cardapio_id} · {periodLabel(selected)} · Margem de {forecast.margem_percentual}%</p>
+      <p>Cardápio #{selected.cardapio_id} · {periodLabel(selected)} · Margem de {csvQuantity(forecast.margem_percentual)}%</p>
       {!!forecast.insumos.length && <button type="button" onClick={() => downloadForecast(
         `previsao-cardapio-${selected.versao_id}.csv`,
         [...forecastHeaders, 'Produto', 'Categoria', 'Medida', 'Necessidade prevista', 'Saldo atual', 'Estoque mínimo', 'Cobertura hoje'],
