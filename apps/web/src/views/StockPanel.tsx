@@ -97,7 +97,8 @@ export function StockPanel({ api, stock, categories, measures, suppliers, calend
       {unitsLoaded && !loading && units.some(item => item.id === unit) && page === 'conta' && <AccountPanel name={userName} />}
       {unitsLoaded && !loading && units.some(item => item.id === unit) && page === 'requisicoes' && <WithdrawalPanel key={unit} api={stock} unit={unit} onDirty={setDirty} onBusy={setBusy} />}
       {unitsLoaded && !loading && units.some(item => item.id === unit) && page === 'periodo' && <StockPeriodPanel key={unit} api={stock} unit={unit} onDirty={setDirty} onBusy={setBusy} />}
-      {unitsLoaded && !loading && units.some(item => item.id === unit) && page === 'cardapios' && <MenuDraftPanel key={unit} api={stock} unit={unit} onDirty={setDirty} onBusy={setBusy} />}
+      {unitsLoaded && !loading && units.some(item => item.id === unit) && page === 'cardapios' && <MenuDraftPanel key={unit} api={stock} unit={unit}
+        unitName={units.find(item => item.id === unit)?.nome ?? unit} onDirty={setDirty} onBusy={setBusy} />}
       {unitsLoaded && !loading && units.some(item => item.id === unit) && page === 'pratos' && <DishRecipePanel key={unit} api={stock} unit={unit} onDirty={setDirty} onBusy={setBusy} />}
       {unitsLoaded && !loading && units.some(item => item.id === unit) && page === 'perdas' && (
         units.find(item => item.id === unit)?.codigo === 'RP-BUCAREIN'

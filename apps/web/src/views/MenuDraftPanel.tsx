@@ -9,9 +9,10 @@ import { mealLabels as labels, MenuSavedDrafts } from './MenuSavedDrafts.tsx';
 import { MenuForecastPanel } from './MenuForecastPanel.tsx';
 const mealKey = (meal: MenuMeal) => `${meal.data}:${meal.tipo_refeicao}`;
 
-export function MenuDraftPanel({ api, unit, onDirty, onBusy }: {
+export function MenuDraftPanel({ api, unit, unitName, onDirty, onBusy }: {
   api: StockApi;
   unit: string;
+  unitName: string;
   onDirty: (dirty: boolean) => void;
   onBusy: (busy: boolean) => void;
 }) {
@@ -111,7 +112,7 @@ export function MenuDraftPanel({ api, unit, onDirty, onBusy }: {
       <button type="button" disabled={locked || savedBusy} aria-expanded={showForecast} className={showForecast ? 'primary' : undefined}
         onClick={() => changeView(showForecast ? 'draft' : 'forecast')}>Previsão de insumos</button>
     </div>
-    {showForecast ? <MenuForecastPanel api={api} unit={unit} /> : showSaved ? <MenuSavedDrafts api={api} unit={unit} onDirty={dirty => { setSavedDirty(dirty); onDirty(dirty); }}
+    {showForecast ? <MenuForecastPanel api={api} unit={unit} unitName={unitName} /> : showSaved ? <MenuSavedDrafts api={api} unit={unit} onDirty={dirty => { setSavedDirty(dirty); onDirty(dirty); }}
       onBusy={saving => { setSavedBusy(saving); onBusy(saving); }} /> : <>
     <section className="card" aria-label="Período do cardápio">
       <form className="filters" onSubmit={event => void loadGrade(event)}>
