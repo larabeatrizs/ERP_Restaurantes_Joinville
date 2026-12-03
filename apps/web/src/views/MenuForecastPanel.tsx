@@ -3,9 +3,12 @@ import { csvDocument } from '@erp/contracts';
 import type { MenuDraftSummary, MenuForecastDetail, MenuForecastWithMargins, MenuForecastWithStock, PublishedMenuPage } from '@erp/contracts';
 import { RequestError } from '../services/api.ts';
 import type { StockApi } from '../services/stock-api.ts';
+import { createConsultationReport } from '../services/stock-reports.ts';
+import type { ConsultationReport } from '../services/stock-reports.ts';
 import { Skeleton } from './Skeleton.tsx';
 import { mealLabels } from './MenuSavedDrafts.tsx';
 import { MenuCategoryMarginDialog } from './MenuCategoryMarginDialog.tsx';
+import { ReportPreview } from './ReportPreview.tsx';
 
 function periodLabel(menu: MenuDraftSummary) {
   const date = (value: string) => value.split('-').reverse().join('/');
@@ -39,9 +42,12 @@ function downloadForecast(name: string, headers: string[], rows: string[][]) {
 }
 
 const forecastHeaders = ['Unidade', 'Cardápio', 'Início', 'Fim', 'Margem padrão da unidade (%)'];
+const summaryHeaders = ['Produto', 'Categoria', 'Medida', 'Necessidade prevista', 'Saldo atual', 'Estoque mínimo', 'Cobertura hoje', 'Margem aplicada (%)'];
+const detailHeaders = ['Data', 'Refeição', 'Prato', 'Refeições estimadas', 'Necessidade'];
 
-function ForecastDetail({ api, unit, version, row, metadata }: {
+function ForecastDetail({ api, unit, version, row, metadata, onReport }: {
   api: StockApi; unit: string; version: string; row: MenuForecastWithStock['insumos'][number]; metadata: string[];
+  onReport: (headers: string[], rows: string[][]) => void;
 }) {
   const { produto_id: product, medida_id: measure, medida: label } = row;
   const [detail, setDetail] = useState<MenuForecastDetail>();
@@ -57,13 +63,21 @@ function ForecastDetail({ api, unit, version, row, metadata }: {
   if (error) return <><p role="alert" className="notice error">Não foi possível consultar o detalhe.</p>
     <button type="button" onClick={() => { setError(false); setRetry(value => value + 1); }}>Tentar novamente</button></>;
   if (!detail) return <Skeleton label="Consultando detalhe por refeição…" />;
+  const rows = detail.linhas.map(line => [
+    line.data, mealLabels[line.tipo_refeicao], line.prato, String(line.estimadas), csvQuantity(line.necessidade),
+  ]);
   return <>
+  <div className="actions">
   <button type="button" onClick={() => downloadForecast(
     `previsao-${version}-produto-${product}-medida-${measure}.csv`,
-    [...forecastHeaders, 'Produto', 'Categoria', 'Medida', 'Data', 'Refeição', 'Prato', 'Refeições estimadas', 'Necessidade'],
-    detail.linhas.map(line => [...metadata, row.produto, row.categoria, label, line.data, mealLabels[line.tipo_refeicao],
-      line.prato, String(line.estimadas), csvQuantity(line.necessidade)]),
+    [...forecastHeaders, 'Produto', 'Categoria', 'Medida', ...detailHeaders],
+    rows.map(line => [...metadata, row.produto, row.categoria, label, ...line]),
   )}>Exportar detalhe em CSV</button>
+  <button type="button" onClick={() => onReport(
+    [...detailHeaders.slice(0, -1), `Necessidade (${label})`],
+    rows.map(([date = '', ...cells]) => [date.split('-').reverse().join('/'), ...cells]),
+  )}>Relatório do detalhe</button>
+  </div>
   <table aria-label="Detalhe por dia e prato">
     <thead><tr><th scope="col">Data</th><th scope="col">Refeição</th><th scope="col">Prato</th>
       <th scope="col">Refeições estimadas</th><th scope="col">Necessidade ({label})</th></tr></thead>
@@ -80,6 +94,7 @@ export function MenuForecastPanel({ api, unit, unitName }: { api: StockApi; unit
   const [selected, setSelected] = useState<MenuDraftSummary>();
   const [page, setPage] = useState<PublishedMenuPage>();
   const [forecast, setForecast] = useState<MenuForecastWithMargins>();
+  const [report, setReport] = useState<ConsultationReport>();
   const [marginCategory, setMarginCategory] = useState<{ id: string; name: string }>();
   const [savedMargin, setSavedMargin] = useState(false);
   const [expanded, setExpanded] = useState<string>();
@@ -110,8 +125,16 @@ export function MenuForecastPanel({ api, unit, unitName }: { api: StockApi; unit
   const metadata = selected && forecast
     ? [unitName, selected.cardapio_id, selected.inicio, selected.fim, csvQuantity(forecast.margem_percentual)]
     : [];
+  const scope = selected && forecast
+    ? `Cardápio #${selected.cardapio_id} · ${periodLabel(selected)} · Margem padrão da unidade de ${csvQuantity(forecast.margem_percentual)}%`
+    : '';
+  const summaryRows = forecast?.insumos.map(row => [
+    row.produto, row.categoria, row.medida, csvQuantity(row.necessidade), csvQuantity(row.saldo_atual),
+    csvQuantity(row.estoque_minimo), stockCoverage(row), csvQuantity(row.margem_aplicada),
+  ]) ?? [];
 
   return <section className="card" aria-label="Previsão de insumos">
+    {report && <ReportPreview report={report} onClose={() => setReport(undefined)} />}
     <div className="section-heading">
       <h2>{selected ? 'Previsão de insumos' : 'Cardápios publicados'}</h2>
       {selected && <button type="button" onClick={() => {
@@ -129,12 +152,14 @@ export function MenuForecastPanel({ api, unit, unitName }: { api: StockApi; unit
       <button type="button" onClick={() => { prepareRead(); setRetry(value => value + 1); }}>Tentar novamente</button></>}
     {!loading && !error && (selected ? forecast && <>
       <p>Cardápio #{selected.cardapio_id} · {periodLabel(selected)} · Margem de {csvQuantity(forecast.margem_percentual)}% (padrão da unidade)</p>
-      {!!forecast.insumos.length && <button type="button" onClick={() => downloadForecast(
+      {!!forecast.insumos.length && <div className="actions"><button type="button" onClick={() => downloadForecast(
         `previsao-cardapio-${selected.versao_id}.csv`,
-        [...forecastHeaders, 'Produto', 'Categoria', 'Medida', 'Necessidade prevista', 'Saldo atual', 'Estoque mínimo', 'Cobertura hoje', 'Margem aplicada (%)'],
-        forecast.insumos.map(row => [...metadata, row.produto, row.categoria, row.medida, csvQuantity(row.necessidade),
-          csvQuantity(row.saldo_atual), csvQuantity(row.estoque_minimo), stockCoverage(row), csvQuantity(row.margem_aplicada)]),
-      )}>Exportar previsão em CSV</button>}
+        [...forecastHeaders, ...summaryHeaders],
+        summaryRows.map(row => [...metadata, ...row]),
+      )}>Exportar previsão em CSV</button>
+      <button type="button" onClick={() => setReport(createConsultationReport(
+        'Previsão de insumos', unitName, scope, summaryHeaders, summaryRows,
+      ))}>Relatório da previsão</button></div>}
       {!!forecast.insumos.length && <p className="hint">O saldo atual considera os lotes válidos hoje na unidade.</p>}
       {forecast.insumos.length ? <div className="table-wrap" role="region" aria-label="Necessidade de insumos" tabIndex={0}>
         <table>
@@ -158,7 +183,10 @@ export function MenuForecastPanel({ api, unit, unitName }: { api: StockApi; unit
                 setSavedMargin(false); setMarginCategory({ id: row.categoria_id, name: row.categoria });
               }}>Ajustar margem</button>}</div></td>
           </tr>{expanded === key && <tr><td colSpan={9}>
-            <ForecastDetail api={api} unit={unit} version={selected.versao_id} row={row} metadata={metadata} />
+            <ForecastDetail api={api} unit={unit} version={selected.versao_id} row={row} metadata={metadata}
+              onReport={(headers, rows) => setReport(createConsultationReport(
+                'Necessidade por refeição e prato', unitName, `${scope} · ${row.produto} · ${row.categoria}`, headers, rows,
+              ))} />
           </td></tr>}</Fragment>;
           })}</tbody>
         </table>

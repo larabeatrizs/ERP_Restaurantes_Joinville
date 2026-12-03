@@ -16,6 +16,8 @@ Em 02/12, o detalhe por produto passou a exibir dia, refeição, prato vinculado
 
 Em 03/12, a tela passou a oferecer exportação CSV da previsão do cardápio e do detalhe por produto. Os arquivos identificam a unidade e o período e preservam as quantidades decimais. O CSV do resumo registra apenas os saldos e indicadores disponíveis na tela.
 
+O resumo e o detalhe por produto também podem ser abertos no relatório e salvos em PDF pela impressão do navegador. O relatório reaproveita os dados da consulta e identifica a unidade, o cardápio e o período.
+
 O saldo projetado descontará os cardápios anteriores ainda não consumidos. A distribuição de uma retirada pode ser parcial. O DRS não determina o evento e o papel responsáveis por indicar conclusão do consumo de uma refeição; essa decisão precede o cálculo do saldo projetado e o alerta de disponibilidade ao publicar. A carga inicial segue dependente da revisão dos cadastros.
 
 A previsão usa a margem padrão da unidade, com 5% na ausência de configuração. A ação **Ajustar margem** fica disponível para ADMIN e nutricionista vinculados, nas categorias de alimentos presentes no cardápio. Aceita zero e registra revisão, motivo e auditoria. Deixar o campo em branco restaura a margem da unidade. A tela recalcula o resumo e exibe a margem aplicada por produto também no CSV da previsão.
