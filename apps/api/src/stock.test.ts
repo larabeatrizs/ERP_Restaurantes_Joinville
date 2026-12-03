@@ -64,6 +64,10 @@ function fixture(options: { authError?: Error; repositoryError?: Error } = {}) {
       collect('menuForecastWithStock', unit, version, ...(margins ? [margins] : []));
       return { versao_id: version, margem_percentual: '5', insumos: [] };
     },
+    async lotTrace(unit, lot) {
+      collect('lotTrace', unit, lot);
+      return { lote_id: lot, lote: 'L-1', produto: 'Arroz', medida: 'kg', fornecedor: 'Fornecedor', nota_fiscal: 'NF-1', refeicoes: [] };
+    },
     async menuCategoryMargin(unit, category, input) {
       collect('menuCategoryMargin', unit, category, input);
       return { categoria_id: category, revisao: '2', margem_percentual: input?.margem_percentual ?? null, margem_padrao: '5' };
@@ -242,6 +246,16 @@ test('RF-010 lista cardápios publicados com o cursor validado', async () => {
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { publicados: [], proximo: null });
   assert.deepEqual(calls, [{ name: 'publishedMenus', args: ['1', product.id] }]);
+});
+
+test('RF-024 consulta um lote da unidade com identificador exato', async () => {
+  const { app, calls } = fixture();
+  const path = '/estoque/rastreabilidade';
+  assert.equal((await app.fetch(new Request(base + path + '?lote=1'))).status, 401);
+  assert.equal((await app.fetch(request(path + '?lote=1&lote=2'))).status, 400);
+  const response = await app.fetch(request(path + '?lote=' + product.id));
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls, [{ name: 'lotTrace', args: ['1', product.id] }]);
 });
 
 test('RF-010 consulta e altera a margem da categoria com revisão e motivo', async () => {

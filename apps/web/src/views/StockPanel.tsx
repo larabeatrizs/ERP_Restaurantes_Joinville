@@ -19,7 +19,8 @@ import { DishRecipePanel } from './DishRecipePanel.tsx';
 import { HomePanel } from './HomePanel.tsx';
 import { AccountPanel } from './AccountPanel.tsx';
 import { ReportPreview } from './ReportPreview.tsx';
-import { balanceReport, stockExpiryReport, stockLossReport, stockLossReportFilterLabels, stockMinimumReport, stockValueReport } from '../services/stock-reports.ts';
+import { balanceReport, createConsultationReport, stockExpiryReport, stockLossReport, stockLossReportFilterLabels, stockMinimumReport, stockValueReport } from '../services/stock-reports.ts';
+import { mealLabels } from './MenuSavedDrafts.tsx';
 import type { ConsultationReport } from '../services/stock-reports.ts';
 import { StockLedgerPanel } from './StockLedgerPanel.tsx';
 import { StockPeriodPanel } from './StockPeriodPanel.tsx';
@@ -129,7 +130,7 @@ function Balances({ api, unit, unitName, userName, canConsolidateLosses }: {
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [query, setQuery] = useState('');
-  const [consultation, setConsultation] = useState<'valor' | 'validade' | 'minimo' | 'perdas'>();
+  const [consultation, setConsultation] = useState<'valor' | 'validade' | 'minimo' | 'perdas' | 'rastreio'>();
   const [lossPeriod, setLossPeriod] = useState<StockLossReportQuery['periodicidade']>('mensal');
   const [lossDate, setLossDate] = useState('');
   const [consolidatedLosses, setConsolidatedLosses] = useState(false);
@@ -157,6 +158,23 @@ function Balances({ api, unit, unitName, userName, canConsolidateLosses }: {
       setReport(await load[kind]());
     } catch (reason) {
       setReportError(reason instanceof Error && reason.message && reason.name === 'Error' ? reason.message : stockError(reason));
+    } finally {
+      setConsultation(undefined);
+    }
+  }
+
+  async function traceLot(lot: string) {
+    setConsultation('rastreio');
+    setReportError('');
+    try {
+      const trace = await api.lotTrace(unit, lot);
+      setReport(createConsultationReport('Rastreabilidade do lote', unitName,
+        `${trace.produto} · Lote ${trace.lote} · Fornecedor ${trace.fornecedor} · Nota fiscal ${trace.nota_fiscal}`,
+        ['Data', 'Refeição', 'Cardápio', `Quantidade vinculada (${trace.medida})`],
+        trace.refeicoes.map(meal => [dateLabel(meal.data), mealLabels[meal.tipo_refeicao],
+          `#${meal.cardapio_id}`, decimalLabel(meal.quantidade)])));
+    } catch (reason) {
+      setReportError(stockError(reason));
     } finally {
       setConsultation(undefined);
     }
@@ -219,7 +237,7 @@ function Balances({ api, unit, unitName, userName, canConsolidateLosses }: {
     {!loading && !error && <p className="hint">{filtered.length} de {rows.length} posições da unidade selecionada. O CSV respeita a pesquisa.</p>}
     {loading ? <p role="status">Consultando saldos…</p> : !error && !rows.length ? <p className="empty">Nenhum saldo registrado nesta unidade.</p> : !error && !filtered.length ? <p className="empty">Nenhum saldo corresponde à pesquisa.</p> : !error && <div className="table-wrap" tabIndex={0} aria-label="Saldos por lote e local"><table>
       <thead><tr><th>Produto</th><th>Lote</th><th>Validade</th><th>Local</th><th>Saldo</th><th>Valor unitário</th><th>Ações</th></tr></thead>
-      <tbody>{filtered.map(row => <tr key={`${row.lote_id}-${row.camara_id}`}><th scope="row">{row.produto}</th><td>{row.lote}</td><td>{dateLabel(row.validade)}</td><td>{row.local}</td><td className="numeric">{decimalLabel(row.quantidade)} {row.unidade_medida}</td><td className="numeric">R$ {decimalLabel(row.valor_unitario, 2)}</td><td><button type="button" aria-label={`Ver extrato de ${row.produto}, lote ${row.lote}`} onClick={() => setLedgerProduct(row)}>Ver extrato</button></td></tr>)}</tbody>
+      <tbody>{filtered.map(row => <tr key={`${row.lote_id}-${row.camara_id}`}><th scope="row">{row.produto}</th><td>{row.lote}</td><td>{dateLabel(row.validade)}</td><td>{row.local}</td><td className="numeric">{decimalLabel(row.quantidade)} {row.unidade_medida}</td><td className="numeric">R$ {decimalLabel(row.valor_unitario, 2)}</td><td><div className="actions"><button type="button" disabled={!!consultation} aria-label={`Ver extrato de ${row.produto}, lote ${row.lote}`} onClick={() => setLedgerProduct(row)}>Ver extrato</button><button type="button" disabled={!!consultation} onClick={() => void traceLot(row.lote_id)} aria-label={`Rastrear lote ${row.lote}`}>Rastrear lote</button></div></td></tr>)}</tbody>
     </table></div>}
   </section>;
 }

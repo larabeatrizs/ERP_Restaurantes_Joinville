@@ -1,4 +1,4 @@
-import { isRecord, isPositiveBigint, isWithdrawalAllocation, isWithdrawalMeals } from '@erp/contracts';
+import { isRecord, isPositiveBigint, isStockLotTrace, isWithdrawalAllocation, isWithdrawalMeals } from '@erp/contracts';
 import type { WithdrawalAllocationInput } from '@erp/contracts';
 import { isStockPeriod } from '@erp/contracts';
 import type { StockPeriodChange } from '@erp/contracts';
@@ -24,6 +24,13 @@ import type { StockLossBatchRegistration } from '@erp/contracts';
 import type { StockLossReviewState, StockLossPanel, StockLossRegistration, StockLossRegistrationContext } from '@erp/contracts';
 
 export class StockApi {
+  async lotTrace(unit: string, lot: string) {
+    if (!isStockId(lot)) throw new RequestError(400);
+    const data = await this.request(unit, `/estoque/rastreabilidade?${new URLSearchParams({ lote: lot })}`);
+    if (!isStockLotTrace(data, lot)) throw new RequestError(503);
+    return data;
+  }
+
   async publishedMenus(unit: string, cursor?: string) {
     if (cursor !== undefined && !isStockId(cursor)) throw new RequestError(400);
     const query = cursor ? `?${new URLSearchParams({ antes: cursor })}` : '';

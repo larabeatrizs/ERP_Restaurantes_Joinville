@@ -401,6 +401,25 @@ test('RF-017 exibe saldo após movimento e exporta apenas a seleção aplicada',
   expect(exportQueries).toEqual(Array(2).fill({ produto_id: productId, lote_id: '20', tipo: 'REQUISICAO_RAPIDA', offset: '0', exportar: '1' }));
 });
 
+test('RF-024 consulta origem e refeições vinculadas ao lote', async ({ page }) => {
+  const balance = { produto_id: productId, produto: 'Arroz branco', unidade_medida: 'kg', lote_id: '20',
+    lote: 'L-TESTE', validade: null, camara_id: '14', local: 'Seco', quantidade: '15', valor_unitario: '4' };
+  await setup(page, { balances: [balance] });
+  await page.route('**/estoque/rastreabilidade?*', route => {
+    expect(new URL(route.request().url()).searchParams.get('lote')).toBe('20');
+    return route.fulfill({ json: { lote_id: '20', lote: 'L-TESTE', produto: 'Arroz branco', medida: 'kg',
+      fornecedor: 'Fornecedor sintético', nota_fiscal: 'NF-123', refeicoes: [
+        { refeicao_id: '9', cardapio_id: '5', data: '2026-11-25', tipo_refeicao: 'ALMOCO', quantidade: '5.000000' },
+      ] } });
+  });
+  await navigate(page, 'Saldo');
+  await page.getByRole('button', { name: 'Rastrear lote L-TESTE' }).click();
+  const report = page.getByRole('dialog', { name: 'Relatório de rastreabilidade do lote' });
+  await expect(report).toContainText('Fornecedor sintético');
+  await expect(report).toContainText('NF-123');
+  await expect(report.getByRole('row').filter({ hasText: 'Almoço' })).toContainText('25/11/2026');
+});
+
 test('medidas cadastra fator exato em português e reabre null sem alterar precisão',async({page})=>{
  const state=await setup(page);await navigate(page,'Unidades de medida');await page.getByRole('button',{name:'Incluir medida',exact:true}).click();await page.getByLabel('Descrição *',{exact:true}).fill('Miligrama teste');await page.getByLabel('Sigla *',{exact:true}).fill('MG');await page.getByLabel('Fator-base',{exact:true}).fill('0,000001');await page.getByRole('button',{name:'Salvar medida',exact:true}).click();await expect(page.getByText('Medida salva com sucesso.',{exact:true})).toBeVisible();expect(state.writes.at(-1).body.fator_base).toBe('0.000001');expect(state.writes.at(-1).body).not.toHaveProperty('status');
  await page.getByRole('button',{name:'Editar Miligrama teste',exact:true}).click();await page.getByLabel('Fator-base',{exact:true}).fill('');await page.getByRole('button',{name:'Salvar medida',exact:true}).click();await page.getByRole('button',{name:'Visualizar Miligrama teste',exact:true}).click();await expect(page.getByLabel('Fator-base',{exact:true})).toHaveValue('');await expect(page.getByLabel('Sigla *',{exact:true})).toBeDisabled();expect(state.writes.at(-1).body.fator_base).toBeNull();

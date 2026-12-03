@@ -264,6 +264,13 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   if (route === 'estoque/contexto') return reply(await service.context(unit));
   if (route === 'estoque/saldos') return reply(await service.balances(unit));
   if (route === 'estoque/extrato') return reply(await service.ledger(unit, ledgerQuery(new URL(request.url))));
+  if (route === 'estoque/rastreabilidade') {
+    const query = new URL(request.url).searchParams;
+    const lot = query.get('lote');
+    if (query.size !== 1 || !isStockId(lot)) throw new ApiError(400, 'INVALID_QUERY', 'Selecione um lote válido.');
+    if (!session.repository.lotTrace) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Rastreabilidade indisponível.');
+    return reply(await session.repository.lotTrace(unit, lot));
+  }
   if (route === 'estoque/vencimentos' || route === 'estoque/alertas') {
     if (new URL(request.url).search) throw new ApiError(400, 'INVALID_QUERY', 'Filtros inválidos.');
     return reply(route === 'estoque/alertas' ? await service.alerts(unit) : await service.expiry(unit));

@@ -56,6 +56,20 @@ export interface WithdrawalAllocation extends WithdrawalAllocationInput {
 export interface WithdrawalMeal {
   id: string; cardapio_id: string; data: string; tipo_refeicao: MealType;
 }
+export interface StockLotTrace {
+  lote_id: string; lote: string; produto: string; medida: string; fornecedor: string; nota_fiscal: string;
+  refeicoes: { refeicao_id: string; cardapio_id: string; data: string; tipo_refeicao: MealType; quantidade: string }[];
+}
+
+export function isStockLotTrace(value: unknown, lot: string): value is StockLotTrace {
+  return isRecord(value) && hasExactFields(value, ['lote_id','lote','produto','medida','fornecedor','nota_fiscal','refeicoes'])
+    && value.lote_id === lot && ['lote','produto','medida','fornecedor','nota_fiscal'].every(key => typeof value[key] === 'string')
+    && Array.isArray(value.refeicoes) && value.refeicoes.every(row => isRecord(row)
+      && hasExactFields(row, ['refeicao_id','cardapio_id','data','tipo_refeicao','quantidade'])
+      && isStockId(row.refeicao_id) && isStockId(row.cardapio_id) && isIsoDate(row.data)
+      && mealTypes.some(type => type === row.tipo_refeicao)
+      && typeof row.quantidade === 'string' && /^\d+\.\d{6}$/.test(row.quantidade));
+}
 
 export function isWithdrawalMeals(value: unknown): value is WithdrawalMeal[] {
   return Array.isArray(value) && value.every(row => isRecord(row)
