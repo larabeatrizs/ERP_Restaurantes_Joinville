@@ -15,6 +15,7 @@ function report(title: string, unit: string, scope: string, headers: string[], r
     timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'medium',
   }).format(new Date()) };
 }
+export { report as createConsultationReport };
 
 export const stockLossReportFilterLabels: Record<StockLossReportFilter, string> = {
   produto: 'Produto', categoria: 'Categoria', lote: 'Lote', fornecedor: 'Fornecedor', motivo: 'Motivo',
