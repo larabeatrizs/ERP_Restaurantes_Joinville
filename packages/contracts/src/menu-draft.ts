@@ -43,6 +43,23 @@ export interface MenuForecastWithStock extends MenuForecast {
     categoria: string; saldo_atual: string | null; estoque_minimo: string | null;
   })[];
 }
+export interface MenuForecastWithMargins extends MenuForecastWithStock {
+  insumos: (MenuForecastWithStock['insumos'][number] & {
+    categoria_id: string; margem_aplicada: string; pode_editar_margem: boolean;
+  })[];
+}
+
+export function isMenuForecastWithMargins(value: unknown, version: string): value is MenuForecastWithMargins {
+  if (!isForecastEnvelope(value, version)) return false;
+  const stockRows = [];
+  for (const row of value.insumos) {
+    if (!isRecord(row)) return false;
+    const { categoria_id, margem_aplicada, pode_editar_margem, ...stock } = row;
+    if (!isStockId(categoria_id) || !isMargin(margem_aplicada) || typeof pode_editar_margem !== 'boolean') return false;
+    stockRows.push(stock);
+  }
+  return isMenuForecastWithStock({ ...value, insumos: stockRows }, version);
+}
 export interface MenuForecastDetail {
   versao_id: string; produto_id: string; medida_id: string;
   linhas: (MenuMeal & { ordem: number; prato_versao_id: string; prato: string; estimadas: number; necessidade: string })[];

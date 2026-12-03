@@ -60,7 +60,10 @@ function fixture(options: { authError?: Error; repositoryError?: Error } = {}) {
     async menuDrafts(unit, cursor) { collect('menuDrafts', unit, cursor); return { rascunhos: [], proximo: null }; },
     async publishMenu(unit, version, input) { collect('publishMenu', unit, version, input); return { versao_id: version, revisao: '2' }; },
     async menuForecast(unit, version) { collect('menuForecast', unit, version); return { versao_id: version, margem_percentual: '5', insumos: [] }; },
-    async menuForecastWithStock(unit, version) { collect('menuForecastWithStock', unit, version); return { versao_id: version, margem_percentual: '5', insumos: [] }; },
+    async menuForecastWithStock(unit, version, margins) {
+      collect('menuForecastWithStock', unit, version, ...(margins ? [margins] : []));
+      return { versao_id: version, margem_percentual: '5', insumos: [] };
+    },
     async menuCategoryMargin(unit, category, input) {
       collect('menuCategoryMargin', unit, category, input);
       return { categoria_id: category, revisao: '2', margem_percentual: input?.margem_percentual ?? null, margem_padrao: '5' };
@@ -217,6 +220,8 @@ test('RF-010 consulta a previsão por versão publicada e unidade autenticada', 
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { versao_id: product.id, margem_percentual: '5', insumos: [] });
   assert.equal((await app.fetch(request(path + '?saldo=1'))).status, 200);
+  assert.equal((await app.fetch(request(path + '?saldo=1&margens=1'))).status, 200);
+  assert.equal((await app.fetch(request(path + '?margens=1'))).status, 400);
   const detail = await app.fetch(request(path + '?produto=2&medida=3'));
   assert.equal(detail.status, 200);
   assert.deepEqual(await detail.json(), { versao_id: product.id, produto_id: '2', medida_id: '3', linhas: [
@@ -224,6 +229,7 @@ test('RF-010 consulta a previsão por versão publicada e unidade autenticada', 
       prato: 'Estrogonofe', estimadas: 250, necessidade: '26.250000' },
   ] });
   assert.deepEqual(calls, [{ name: 'menuForecast', args: ['1', product.id] }, { name: 'menuForecastWithStock', args: ['1', product.id] },
+    { name: 'menuForecastWithStock', args: ['1', product.id, true] },
     { name: 'menuForecastDetail', args: ['1', product.id, '2', '3'] }]);
 });
 

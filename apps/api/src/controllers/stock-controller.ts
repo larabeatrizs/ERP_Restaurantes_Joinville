@@ -90,6 +90,10 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
       if (!session.repository.menuForecastDetail) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Detalhe indisponível.');
       return reply(await session.repository.menuForecastDetail(unit, menuForecast, product, measure));
     }
+    if (query.size === 2 && query.get('saldo') === '1' && query.get('margens') === '1') {
+      if (!session.repository.menuForecastWithStock) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Previsão indisponível.');
+      return reply(await session.repository.menuForecastWithStock(unit, menuForecast, true));
+    }
     if (query.size && (query.size !== 1 || query.get('saldo') !== '1')) throw new ApiError(400, 'INVALID_QUERY', 'Filtros inválidos.');
     const forecast = query.has('saldo') ? session.repository.menuForecastWithStock : session.repository.menuForecast;
     if (!forecast) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Previsão indisponível.');

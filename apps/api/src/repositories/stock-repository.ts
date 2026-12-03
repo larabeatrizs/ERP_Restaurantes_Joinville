@@ -15,7 +15,7 @@ export interface StockRepository {
   menuDraft?(unit: string, version: string): Promise<import('@erp/contracts').MenuDraftDetail>;
   publishMenu?(unit: string, version: string, input: import('@erp/contracts').MenuPublicationInput): Promise<import('@erp/contracts').MenuPublication>;
   menuForecast?(unit: string, version: string): Promise<import('@erp/contracts').MenuForecast>;
-  menuForecastWithStock?(unit: string, version: string): Promise<import('@erp/contracts').MenuForecastWithStock>;
+  menuForecastWithStock?(unit: string, version: string, margins?: true): Promise<import('@erp/contracts').MenuForecastWithStock>;
   menuCategoryMargin?(unit: string, category: string, input?: import('@erp/contracts').MenuCategoryMarginInput): Promise<import('@erp/contracts').MenuCategoryMargin>;
   menuForecastDetail?(unit: string, version: string, product: string, measure: string): Promise<import('@erp/contracts').MenuForecastDetail>;
   publishedMenus?(unit: string, cursor?: string): Promise<import('@erp/contracts').PublishedMenuPage>;
