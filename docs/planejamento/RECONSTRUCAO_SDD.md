@@ -18,7 +18,7 @@ Em 03/12, a tela passou a oferecer exportação CSV da previsão do cardápio e 
 
 O saldo projetado descontará os cardápios anteriores ainda não consumidos. A distribuição de uma retirada pode ser parcial. O DRS não determina o evento e o papel responsáveis por indicar conclusão do consumo de uma refeição; essa decisão precede o cálculo do saldo projetado e o alerta de disponibilidade ao publicar. A carga inicial segue dependente da revisão dos cadastros.
 
-A previsão usa a margem padrão configurada para a unidade em totais, detalhes e CSV, com 5% para unidades sem configuração. O ajuste por categoria pela nutricionista continua no escopo de RF-010.
+A previsão usa a margem padrão da unidade, com 5% na ausência de configuração. A API de margem aceita um percentual específico para categorias de alimentos da mesma unidade, inclusive zero, com revisão, motivo e auditoria. Limpar a margem da categoria restaura a herança da unidade. A alteração recalcula os totais e o detalhe. A tela de edição e a indicação da margem efetiva por produto continuam no escopo de RF-010.
 
 ## Continuidade em 30/11/2026
 

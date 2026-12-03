@@ -37,7 +37,7 @@ function downloadForecast(name: string, headers: string[], rows: string[][]) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const forecastHeaders = ['Unidade', 'Cardápio', 'Início', 'Fim', 'Margem (%)'];
+const forecastHeaders = ['Unidade', 'Cardápio', 'Início', 'Fim', 'Margem padrão da unidade (%)'];
 
 function ForecastDetail({ api, unit, version, row, metadata }: {
   api: StockApi; unit: string; version: string; row: MenuForecastWithStock['insumos'][number]; metadata: string[];
@@ -119,7 +119,7 @@ export function MenuForecastPanel({ api, unit, unitName }: { api: StockApi; unit
     {error && <><p role="alert" className="notice error">{error}</p>
       <button type="button" onClick={() => { prepareRead(); setRetry(value => value + 1); }}>Tentar novamente</button></>}
     {!loading && !error && (selected ? forecast && <>
-      <p>Cardápio #{selected.cardapio_id} · {periodLabel(selected)} · Margem de {csvQuantity(forecast.margem_percentual)}%</p>
+      <p>Cardápio #{selected.cardapio_id} · {periodLabel(selected)} · Margem de {csvQuantity(forecast.margem_percentual)}% (padrão da unidade)</p>
       {!!forecast.insumos.length && <button type="button" onClick={() => downloadForecast(
         `previsao-cardapio-${selected.versao_id}.csv`,
         [...forecastHeaders, 'Produto', 'Categoria', 'Medida', 'Necessidade prevista', 'Saldo atual', 'Estoque mínimo', 'Cobertura hoje'],

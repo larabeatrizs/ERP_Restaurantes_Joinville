@@ -815,6 +815,19 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   assert.equal(adjusted.margem_percentual, '8.25');
   assert.equal(adjusted.insumos[0].necessidade, '27.062500');
   assert.equal((await db.query(detailQuery(1))).rows[0].resultado.linhas[0].necessidade, '27.062500');
+  const marginQuery = (unit, settings = null) => db.query(
+    'select erp.cardapio_margem_categoria($1,1,$2::jsonb) as resultado', [unit, settings === null ? null : JSON.stringify(settings)]);
+  assert.deepEqual((await marginQuery(1)).rows[0].resultado, {
+    categoria_id: '1', revisao: '1', margem_percentual: null, margem_padrao: '8.25',
+  });
+  const categoryMargin = { revisao: '1', margem_percentual: '0', motivo: 'Ajuste da categoria para previsão' };
+  assert.equal((await marginQuery(1, categoryMargin)).rows[0].resultado.margem_percentual, '0');
+  assert.equal((await db.query(detailQuery(1))).rows[0].resultado.linhas[0].necessidade, '25.000000');
+  assert.equal((await db.query(balanceQuery(1))).rows[0].resultado.insumos[0].necessidade, '25.000000');
+  await sqlRejects(`select erp.cardapio_margem_categoria(1,1,'${JSON.stringify(categoryMargin)}')`, 'PT412');
+  assert.equal((await marginQuery(1, { ...categoryMargin, revisao: '2', margem_percentual: null })).rows[0].resultado.margem_percentual, null);
+  await sqlRejects('select erp.cardapio_margem_categoria(2,1,null)', 'PT404');
+  assert.equal((await db.query(balanceQuery(1))).rows[0].resultado.insumos[0].necessidade, '27.062500');
   await withdrawalSetup();
   const withdrawn = (await withdrawal('registrar', withdrawalInput(food.id))).requisicao;
   const item = withdrawn.itens[0].id;
