@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { isImportedProducts, isStockAlerts, isStockExpiry, isStockLedger, isStockLossPanel, isStockLossRegistrationContext, isStockLotTrace } from '@erp/contracts';
+import { isImportedProducts, isStockAlerts, isStockExpiry, isStockLedger, isStockLossPanel, isStockLossRegistrationContext, isStockLotTrace, isStockMealTrace } from '@erp/contracts';
 import { isEntradaInput, isEntradaItemInput, isIsoDate, isProdutoInput, isRecord, isStockDecimal, isStockId, isStorageType, isText, productInputFields } from '@erp/contracts';
 import type { CatalogProduct, Product, Receipt, ReceiptItem, StockBalance, StockContext } from '@erp/contracts';
 import type { StockRuntimeEnv, StockSession } from './stock-repository.ts';
@@ -233,6 +233,14 @@ export function createSupabaseStockSession(env: StockRuntimeEnv, token: string, 
         const result = await client.schema('erp').rpc('estoque_rastrear_lote', { p_unidade: unit, p_lote: lot });
         translate(result.error, result.status);
         if (!isStockLotTrace(result.data, lot)) unavailable();
+        return result.data;
+      },
+      async mealTrace(unit, meal) {
+        const result = await client.schema('erp').rpc('estoque_rastrear_refeicao', {
+          p_unidade: unit, p_data: meal.data, p_tipo: meal.tipo_refeicao,
+        });
+        translate(result.error, result.status);
+        if (!isStockMealTrace(result.data, meal.data, meal.tipo_refeicao)) unavailable();
         return result.data;
       },
       async publishedMenus(unit, cursor) {

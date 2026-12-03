@@ -68,6 +68,10 @@ function fixture(options: { authError?: Error; repositoryError?: Error } = {}) {
       collect('lotTrace', unit, lot);
       return { lote_id: lot, lote: 'L-1', produto: 'Arroz', medida: 'kg', fornecedor: 'Fornecedor', nota_fiscal: 'NF-1', refeicoes: [] };
     },
+    async mealTrace(unit, meal) {
+      collect('mealTrace', unit, meal);
+      return { ...meal, lotes: [] };
+    },
     async menuCategoryMargin(unit, category, input) {
       collect('menuCategoryMargin', unit, category, input);
       return { categoria_id: category, revisao: '2', margem_percentual: input?.margem_percentual ?? null, margem_padrao: '5' };
@@ -255,7 +259,10 @@ test('RF-024 consulta um lote da unidade com identificador exato', async () => {
   assert.equal((await app.fetch(request(path + '?lote=1&lote=2'))).status, 400);
   const response = await app.fetch(request(path + '?lote=' + product.id));
   assert.equal(response.status, 200);
-  assert.deepEqual(calls, [{ name: 'lotTrace', args: ['1', product.id] }]);
+  assert.equal((await app.fetch(request(path + '?data=2026-02-30&tipo_refeicao=ALMOCO'))).status, 400);
+  assert.equal((await app.fetch(request(path + '?data=2026-11-25&tipo_refeicao=ALMOCO'))).status, 200);
+  assert.deepEqual(calls, [{ name: 'lotTrace', args: ['1', product.id] },
+    { name: 'mealTrace', args: ['1', { data: '2026-11-25', tipo_refeicao: 'ALMOCO' }] }]);
 });
 
 test('RF-010 consulta e altera a margem da categoria com revisão e motivo', async () => {
