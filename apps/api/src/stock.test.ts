@@ -61,6 +61,10 @@ function fixture(options: { authError?: Error; repositoryError?: Error } = {}) {
     async publishMenu(unit, version, input) { collect('publishMenu', unit, version, input); return { versao_id: version, revisao: '2' }; },
     async menuForecast(unit, version) { collect('menuForecast', unit, version); return { versao_id: version, margem_percentual: '5', insumos: [] }; },
     async menuForecastWithStock(unit, version) { collect('menuForecastWithStock', unit, version); return { versao_id: version, margem_percentual: '5', insumos: [] }; },
+    async menuCategoryMargin(unit, category, input) {
+      collect('menuCategoryMargin', unit, category, input);
+      return { categoria_id: category, revisao: '2', margem_percentual: input?.margem_percentual ?? null, margem_padrao: '5' };
+    },
     async menuForecastDetail(unit, version, product, measure) {
       collect('menuForecastDetail', unit, version, product, measure);
       return { versao_id: version, produto_id: product, medida_id: measure, linhas: [
@@ -232,6 +236,19 @@ test('RF-010 lista cardápios publicados com o cursor validado', async () => {
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { publicados: [], proximo: null });
   assert.deepEqual(calls, [{ name: 'publishedMenus', args: ['1', product.id] }]);
+});
+
+test('RF-010 consulta e altera a margem da categoria com revisão e motivo', async () => {
+  const { app, calls } = fixture();
+  const path = '/cardapios/margens/' + product.id;
+  const change = { revisao: '1', margem_percentual: '0', motivo: 'Margem da categoria' };
+  assert.equal((await app.fetch(new Request(base + path))).status, 401);
+  assert.equal((await app.fetch(request(path, 'PATCH', { ...change, margem_percentual: '100.01' }))).status, 422);
+  assert.equal((await app.fetch(request(path, 'PATCH', { ...change, motivo: ' ' }))).status, 422);
+  assert.equal((await app.fetch(request(path))).status, 200);
+  assert.equal((await app.fetch(request(path, 'PATCH', change))).status, 200);
+  assert.deepEqual(calls, [{ name: 'menuCategoryMargin', args: ['1', product.id, undefined] },
+    { name: 'menuCategoryMargin', args: ['1', product.id, change] }]);
 });
 
 test('RN-027 encaminha somente a competência e os dados da transição autenticada', async () => {

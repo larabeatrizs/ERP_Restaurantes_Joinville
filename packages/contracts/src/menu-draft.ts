@@ -20,6 +20,23 @@ export interface MenuForecast {
   margem_percentual: string;
   insumos: { produto_id: string; produto: string; medida_id: string; medida: string; necessidade: string }[];
 }
+export interface MenuCategoryMarginInput { revisao: string; margem_percentual: string | null; motivo: string }
+export interface MenuCategoryMargin {
+  categoria_id: string; revisao: string; margem_percentual: string | null; margem_padrao: string;
+}
+function isMargin(value: unknown): value is string {
+  return typeof value === 'string' && /^(?:100(?:\.0{1,2})?|(?:0|[1-9][0-9]?)(?:\.\d{1,2})?)$/.test(value);
+}
+export function isMenuCategoryMarginInput(value: unknown): value is MenuCategoryMarginInput {
+  return isRecord(value) && hasExactFields(value, ['revisao','margem_percentual','motivo'])
+    && isStockId(value.revisao) && (value.margem_percentual === null || isMargin(value.margem_percentual))
+    && isText(value.motivo, 500) && value.motivo.trim().length >= 3;
+}
+export function isMenuCategoryMargin(value: unknown, category: string): value is MenuCategoryMargin {
+  return isRecord(value) && hasExactFields(value, ['categoria_id','revisao','margem_percentual','margem_padrao'])
+    && value.categoria_id === category && isStockId(value.revisao) && isMargin(value.margem_padrao)
+    && (value.margem_percentual === null || isMargin(value.margem_percentual));
+}
 
 export interface MenuForecastWithStock extends MenuForecast {
   insumos: (MenuForecast['insumos'][number] & {
@@ -45,8 +62,7 @@ export function isMenuForecastDetail(value: unknown, version: string, product: s
 
 function isForecastEnvelope(value: unknown, version: string): value is Omit<MenuForecast, 'insumos'> & { insumos: unknown[] } {
   return isRecord(value) && hasExactFields(value, ['versao_id','margem_percentual','insumos'])
-    && value.versao_id === version && typeof value.margem_percentual === 'string'
-    && /^(?:100(?:\.0{1,2})?|(?:0|[1-9][0-9]?)(?:\.\d{1,2})?)$/.test(value.margem_percentual)
+    && value.versao_id === version && isMargin(value.margem_percentual)
     && Array.isArray(value.insumos);
 }
 
