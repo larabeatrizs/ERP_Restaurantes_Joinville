@@ -16,7 +16,8 @@ import { isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuGrade, isM
 import type { MenuDishChange, MenuDraft, MenuDraftDetail, MenuDraftPage, MenuDraftResult, MenuEstimateChanges, MenuGrade, MenuMeal, MenuMealDishes, MenuPeriod } from '@erp/contracts';
 import { isMenuPublication } from '@erp/contracts';
 import type { MenuPublicationInput } from '@erp/contracts';
-import { isMenuForecastDetail, isMenuForecastWithStock, isPublishedMenuPage } from '@erp/contracts';
+import { isMenuCategoryMargin, isMenuForecastDetail, isMenuForecastWithMargins, isPublishedMenuPage } from '@erp/contracts';
+import type { MenuCategoryMarginInput } from '@erp/contracts';
 import { isDishIngredients, isDishRecipe, isDishSearchPage } from '@erp/contracts';
 import type { DishIngredientOption, DishRecipe, DishRecipeInput, DishRecipeVersionInput, DishSearchPage, DishSearchQuery } from '@erp/contracts';
 import type { StockLossBatchRegistration } from '@erp/contracts';
@@ -33,8 +34,14 @@ export class StockApi {
 
   async menuForecast(unit: string, version: string) {
     if (!isStockId(version)) throw new RequestError(400);
-    const data = await this.request(unit, `/cardapios/publicados/${version}/previsao?saldo=1`);
-    if (!isMenuForecastWithStock(data, version)) throw new RequestError(503);
+    const data = await this.request(unit, `/cardapios/publicados/${version}/previsao?saldo=1&margens=1`);
+    if (!isMenuForecastWithMargins(data, version)) throw new RequestError(503);
+    return data;
+  }
+  async menuCategoryMargin(unit: string, category: string, input?: MenuCategoryMarginInput) {
+    if (!isStockId(category)) throw new RequestError(400);
+    const data = await this.request(unit, `/cardapios/margens/${category}`, input, 'PATCH');
+    if (!isMenuCategoryMargin(data, category)) throw new RequestError(503);
     return data;
   }
   async menuForecastDetail(unit: string, version: string, product: string, measure: string) {

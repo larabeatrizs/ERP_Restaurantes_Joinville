@@ -26,6 +26,15 @@ test('RF-010 exibe a previsão publicada e limpa a consulta ao mudar de unidade'
   const version = '9007199254740999';
   const saved = { inicio: '2026-11-23', fim: '2026-11-29', tipo_periodo: 'SEMANAL', cardapio_id: '34', versao_id: version };
   let attempts = 0;
+  let categoryMargin = null;
+  await page.route('**/cardapios/margens/4', route => {
+    if (route.request().method() === 'PATCH') {
+      expect(route.request().postDataJSON()).toEqual({ revisao: '1', margem_percentual: '0', motivo: 'Ajuste de teste' });
+      categoryMargin = '0';
+    }
+    return route.fulfill({ json: { categoria_id: '4', revisao: categoryMargin === null ? '1' : '2',
+      margem_padrao: '8.25', margem_percentual: categoryMargin } });
+  });
   await page.route(/\/cardapios\/publicados(?:\/|$)/, route => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/publicados')) {
@@ -40,10 +49,12 @@ test('RF-010 exibe a previsão publicada e limpa a consulta ao mudar de unidade'
           estimadas: 250, necessidade: '27.062500' },
       ] } });
     }
-    expect(url.search).toBe('?saldo=1');
+    expect(url.search).toBe('?saldo=1&margens=1');
     if (++attempts === 1) return route.fulfill({ status: 503, json: { error: { code: 'TEST' } } });
     return route.fulfill({ json: { versao_id: version, margem_percentual: '8.25',
-      insumos: [{ produto_id: '2', produto: 'Peito de frango', medida_id: '3', medida: 'kg', necessidade: '27.062500',
+      insumos: [{ produto_id: '2', produto: 'Peito de frango', medida_id: '3', medida: 'kg',
+        necessidade: categoryMargin === '0' ? '25.000000' : '27.062500', categoria_id: '4',
+        margem_aplicada: categoryMargin ?? '8.25', pode_editar_margem: true,
         categoria: '=Alimentos', saldo_atual: '25.000000', estoque_minimo: '10.000000' }] } });
   });
   await page.getByRole('link', { name: 'Cardápios', exact: true }).click();
@@ -70,6 +81,13 @@ test('RF-010 exibe a previsão publicada e limpa a consulta ao mudar de unidade'
   await page.getByRole('button', { name: 'Exportar detalhe em CSV' }).click();
   const detailCsv = await readFile(await (await detailDownload).path(), 'utf8');
   expect(detailCsv).toContain('"2026-11-25";"Almoço";"Estrogonofe";"250";"27,062500"');
+  await row.getByRole('button', { name: 'Ajustar margem' }).click();
+  const marginDialog = page.getByRole('dialog');
+  await marginDialog.getByLabel('Margem da categoria (%)').fill('0');
+  await marginDialog.getByLabel('Motivo da alteração').fill('Ajuste de teste');
+  await marginDialog.getByRole('button', { name: 'Salvar margem' }).click();
+  await expect(row.getByRole('cell', { name: '0%', exact: true })).toBeVisible();
+  await expect(row).toContainText('Saldo atual cobre a previsão');
   await page.getByRole('combobox', { name: 'Unidade', exact: true }).selectOption(b);
   await page.getByRole('button', { name: 'Previsão de insumos' }).click();
   await expect(page.getByText('Nenhum cardápio publicado nesta unidade.')).toBeVisible();

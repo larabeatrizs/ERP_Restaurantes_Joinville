@@ -7,7 +7,7 @@ import { ApiError } from '../errors.ts';
 import { isLossConfiguration } from '@erp/contracts';
 import { isStockLossAttachment, isStockLossBatchResult } from '@erp/contracts';
 import { isStockLossReport } from '@erp/contracts';
-import { isMenuCategoryMargin, isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuForecast, isMenuForecastDetail, isMenuForecastWithStock, isMenuGrade, isMenuMealDishes, isMenuPublication, isPublishedMenuPage } from '@erp/contracts';
+import { isMenuCategoryMargin, isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuForecast, isMenuForecastDetail, isMenuForecastWithMargins, isMenuForecastWithStock, isMenuGrade, isMenuMealDishes, isMenuPublication, isPublishedMenuPage } from '@erp/contracts';
 import { isDishIngredients, isDishRecipe, isDishSearchPage } from '@erp/contracts';
 import { isStockPeriod } from '@erp/contracts';
 
@@ -205,10 +205,12 @@ export function createSupabaseStockSession(env: StockRuntimeEnv, token: string, 
         if (!isMenuForecast(result.data, version)) unavailable();
         return result.data;
       },
-      async menuForecastWithStock(unit, version) {
-        const result = await client.schema('erp').rpc('cardapio_previsao_saldo_atual', { p_unidade: unit, p_versao: version });
+      async menuForecastWithStock(unit, version, margins) {
+        const operation = margins ? 'cardapio_previsao_com_margens' : 'cardapio_previsao_saldo_atual';
+        const validate = margins ? isMenuForecastWithMargins : isMenuForecastWithStock;
+        const result = await client.schema('erp').rpc(operation, { p_unidade: unit, p_versao: version });
         translate(result.error, result.status);
-        if (!isMenuForecastWithStock(result.data, version)) unavailable();
+        if (!validate(result.data, version)) unavailable();
         return result.data;
       },
       async menuCategoryMargin(unit, category, input) {

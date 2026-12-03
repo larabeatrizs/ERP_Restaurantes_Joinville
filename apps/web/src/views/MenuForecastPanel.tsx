@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useState } from 'react';
 import { csvDocument } from '@erp/contracts';
-import type { MenuDraftSummary, MenuForecastDetail, MenuForecastWithStock, PublishedMenuPage } from '@erp/contracts';
+import type { MenuDraftSummary, MenuForecastDetail, MenuForecastWithMargins, MenuForecastWithStock, PublishedMenuPage } from '@erp/contracts';
 import { RequestError } from '../services/api.ts';
 import type { StockApi } from '../services/stock-api.ts';
 import { Skeleton } from './Skeleton.tsx';
 import { mealLabels } from './MenuSavedDrafts.tsx';
+import { MenuCategoryMarginDialog } from './MenuCategoryMarginDialog.tsx';
 
 function periodLabel(menu: MenuDraftSummary) {
   const date = (value: string) => value.split('-').reverse().join('/');
@@ -78,7 +79,9 @@ export function MenuForecastPanel({ api, unit, unitName }: { api: StockApi; unit
   const [cursors, setCursors] = useState<string[]>([]);
   const [selected, setSelected] = useState<MenuDraftSummary>();
   const [page, setPage] = useState<PublishedMenuPage>();
-  const [forecast, setForecast] = useState<MenuForecastWithStock>();
+  const [forecast, setForecast] = useState<MenuForecastWithMargins>();
+  const [marginCategory, setMarginCategory] = useState<{ id: string; name: string }>();
+  const [savedMargin, setSavedMargin] = useState(false);
   const [expanded, setExpanded] = useState<string>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -112,9 +115,15 @@ export function MenuForecastPanel({ api, unit, unitName }: { api: StockApi; unit
     <div className="section-heading">
       <h2>{selected ? 'Previsão de insumos' : 'Cardápios publicados'}</h2>
       {selected && <button type="button" onClick={() => {
-        prepareRead(); setSelected(undefined); setForecast(undefined); setExpanded(undefined);
+        prepareRead(); setSelected(undefined); setForecast(undefined); setExpanded(undefined); setSavedMargin(false);
       }}>Voltar aos cardápios publicados</button>}
     </div>
+    {savedMargin && <p role="status" className="notice">Margem salva.</p>}
+    {marginCategory && <MenuCategoryMarginDialog api={api} unit={unit} category={marginCategory.id} name={marginCategory.name}
+      onClose={() => setMarginCategory(undefined)} onSave={() => {
+        setMarginCategory(undefined); setSavedMargin(true); setExpanded(undefined);
+        prepareRead(); setRetry(value => value + 1);
+      }} />}
     {loading && <Skeleton label={selected ? 'Calculando previsão…' : 'Consultando cardápios publicados…'} />}
     {error && <><p role="alert" className="notice error">{error}</p>
       <button type="button" onClick={() => { prepareRead(); setRetry(value => value + 1); }}>Tentar novamente</button></>}
@@ -122,16 +131,16 @@ export function MenuForecastPanel({ api, unit, unitName }: { api: StockApi; unit
       <p>Cardápio #{selected.cardapio_id} · {periodLabel(selected)} · Margem de {csvQuantity(forecast.margem_percentual)}% (padrão da unidade)</p>
       {!!forecast.insumos.length && <button type="button" onClick={() => downloadForecast(
         `previsao-cardapio-${selected.versao_id}.csv`,
-        [...forecastHeaders, 'Produto', 'Categoria', 'Medida', 'Necessidade prevista', 'Saldo atual', 'Estoque mínimo', 'Cobertura hoje'],
+        [...forecastHeaders, 'Produto', 'Categoria', 'Medida', 'Necessidade prevista', 'Saldo atual', 'Estoque mínimo', 'Cobertura hoje', 'Margem aplicada (%)'],
         forecast.insumos.map(row => [...metadata, row.produto, row.categoria, row.medida, csvQuantity(row.necessidade),
-          csvQuantity(row.saldo_atual), csvQuantity(row.estoque_minimo), stockCoverage(row)]),
+          csvQuantity(row.saldo_atual), csvQuantity(row.estoque_minimo), stockCoverage(row), csvQuantity(row.margem_aplicada)]),
       )}>Exportar previsão em CSV</button>}
       {!!forecast.insumos.length && <p className="hint">O saldo atual considera os lotes válidos hoje na unidade.</p>}
       {forecast.insumos.length ? <div className="table-wrap" role="region" aria-label="Necessidade de insumos" tabIndex={0}>
         <table>
           <thead><tr><th scope="col">Produto</th><th scope="col">Categoria</th><th scope="col">Medida</th>
             <th scope="col">Necessidade prevista</th><th scope="col">Saldo atual</th><th scope="col">Estoque mínimo</th>
-            <th scope="col">Cobertura hoje</th><th scope="col">Ação</th></tr></thead>
+            <th scope="col">Cobertura hoje</th><th scope="col">Margem aplicada</th><th scope="col">Ações</th></tr></thead>
           <tbody>{forecast.insumos.map(row => {
             const key = `${row.produto_id}:${row.medida_id}`;
             const coverage = stockCoverage(row);
@@ -141,10 +150,14 @@ export function MenuForecastPanel({ api, unit, unitName }: { api: StockApi; unit
             <td className="numeric">{row.saldo_atual === null ? '—' : quantityLabel(row.saldo_atual)}</td>
             <td className="numeric">{row.estoque_minimo === null ? '—' : quantityLabel(row.estoque_minimo)}</td>
             <td className={row.saldo_atual === null ? 'muted' : coverage === 'Saldo atual insuficiente' ? 'error' : undefined}>{coverage}</td>
-            <td><button type="button" aria-expanded={expanded === key}
+            <td className="numeric">{csvQuantity(row.margem_aplicada)}%</td>
+            <td><div className="actions"><button type="button" aria-expanded={expanded === key}
               aria-label={`Detalhar ${row.produto} em ${row.medida}`}
-              onClick={() => setExpanded(expanded === key ? undefined : key)}>Detalhes</button></td>
-          </tr>{expanded === key && <tr><td colSpan={8}>
+              onClick={() => setExpanded(expanded === key ? undefined : key)}>Detalhes</button>
+              {row.pode_editar_margem && <button type="button" onClick={() => {
+                setSavedMargin(false); setMarginCategory({ id: row.categoria_id, name: row.categoria });
+              }}>Ajustar margem</button>}</div></td>
+          </tr>{expanded === key && <tr><td colSpan={9}>
             <ForecastDetail api={api} unit={unit} version={selected.versao_id} row={row} metadata={metadata} />
           </td></tr>}</Fragment>;
           })}</tbody>
