@@ -52,6 +52,8 @@ CA-009/021 exigem comparar contagem com saldo e ajustar a diferença aprovada. O
 
 A política operacional precisa ser revisada antes de DB-001 implementar inventário: pausa controlada das operações no escopo durante contagem, ou reconciliação dos movimentos entre corte/contagem/aprovação com protocolo de contagem verificável. Não manter lock de banco durante trabalho humano. Como alternativa conservadora para o primeiro recorte, invalidar contagem que teve movimento após a referência e exigir nova contagem, **se aprovada como rotina do produto**. Nenhuma dessas alternativas foi escolhida automaticamente.
 
+O contrato de entrada em `packages/contracts/src/stock-inventory.ts` valida a data de corte, um escopo geral ou parcial e a opção de contagem cega. Uma contagem informa lote e câmara, quantidade decimal e revisão esperada. O servidor terá de obter a unidade, as permissões e o saldo de referência a partir de fontes confiáveis e validar os vínculos. O contrato ainda não fixa o instante efetivo do corte ou o tratamento de movimentos concorrentes.
+
 Na aprovação, verificar identidade distinta e executar o ajuste atomicamente sob locks; impedir dupla aplicação. Movimentos no período fechado exigem reabertura autorizada. A sugestão de compra seguinte usa o saldo reconciliado, não soma a divergência uma segunda vez.
 
 ## Rastreabilidade, estorno e fechamento

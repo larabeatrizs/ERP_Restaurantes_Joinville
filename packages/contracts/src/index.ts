@@ -57,6 +57,7 @@ export * from './measures.ts';
 export * from './suppliers.ts';
 export * from './csv.ts';
 export * from './stock-summary.ts';
+export * from './stock-inventory.ts';
 export * from './calendar.ts';
 export * from './withdrawals.ts';
 export * from './imported-products.ts';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { EntradaInput, Product, ProdutoInput, Receipt, StockContext } from '@erp/contracts';
-import { inventoryDifference } from '@erp/contracts';
+import { inventoryDifference, isInventoryCountInput, isInventoryOpeningInput } from '@erp/contracts';
 import { createApp } from './index.ts';
 import { ApiError } from './errors.ts';
 import type { StockRepository } from './repositories/stock-repository.ts';
@@ -24,6 +24,26 @@ test('RF-016 calcula falta, sobra e valor exato para comparação de inventário
   });
   assert.equal(inventoryDifference('20', '-5', '4'), undefined);
   assert.equal(inventoryDifference('20', '3.0000001', '4'), undefined);
+});
+
+test('RF-016 valida data de corte, escopo e intenção de contagem cega', () => {
+  const base = { data_corte: '2026-12-04', contagem_cega: true };
+  assert.ok(isInventoryOpeningInput({ ...base, escopo: { tipo: 'GERAL' } }));
+  assert.ok(isInventoryOpeningInput({ ...base, escopo: { tipo: 'CATEGORIA', categoria_id: '9007199254740993' } }));
+  assert.ok(isInventoryOpeningInput({ ...base, contagem_cega: false, escopo: { tipo: 'CAMARA', camara_id: '2' } }));
+  assert.equal(isInventoryOpeningInput({ ...base, data_corte: '2026-02-30', escopo: { tipo: 'GERAL' } }), false);
+  assert.equal(isInventoryOpeningInput({ ...base, escopo: { tipo: 'GERAL', camara_id: '2' } }), false);
+  assert.equal(isInventoryOpeningInput({ ...base, unidade_id: '2', escopo: { tipo: 'GERAL' } }), false);
+});
+
+test('RF-016 preserva zero e seis decimais e rejeita saldo enviado pelo cliente', () => {
+  const count = { revisao: '1', lote_id: '9007199254740993', camara_id: '2', quantidade: '0' };
+  assert.ok(isInventoryCountInput(count));
+  assert.ok(isInventoryCountInput({ ...count, quantidade: '0.000001' }));
+  assert.equal(isInventoryCountInput({ ...count, quantidade: '0.0000001' }), false);
+  assert.equal(isInventoryCountInput({ ...count, quantidade: '-1' }), false);
+  assert.equal(isInventoryCountInput({ ...count, revisao: 1 }), false);
+  assert.equal(isInventoryCountInput({ ...count, saldo_referencia: '20' }), false);
 });
 const product: Product = { ...input, id: '9007199254740993', revisao: '2', unidade_sigla: 'kg', categoria_descricao: 'Cereais', pode_excluir: true, motivo_exclusao: null };
 const entry: EntradaInput = {
