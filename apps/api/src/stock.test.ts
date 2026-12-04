@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { EntradaInput, Product, ProdutoInput, Receipt, StockContext } from '@erp/contracts';
+import { inventoryDifference } from '@erp/contracts';
 import { createApp } from './index.ts';
 import { ApiError } from './errors.ts';
 import type { StockRepository } from './repositories/stock-repository.ts';
@@ -10,6 +11,20 @@ const input: ProdutoInput = {
   armazenamento: 'SECO', fator_correcao: '1', apresentacao_compra: 'Saco', quantidade_apresentacao: '5',
   estoque_minimo: '0', estoque_maximo: null, ponto_reposicao: null, status: 'ATIVO',
 };
+
+test('RF-016 calcula falta, sobra e valor exato para comparação de inventário', () => {
+  assert.deepEqual(inventoryDifference('20', '18', '4'), {
+    quantidade: '-2.000000', valor: '-8.00', percentual: '10.00',
+  });
+  assert.deepEqual(inventoryDifference('40', '38', '2.75'), {
+    quantidade: '-2.000000', valor: '-5.50', percentual: '5.00',
+  });
+  assert.deepEqual(inventoryDifference('0', '0.1', '0.05'), {
+    quantidade: '0.100000', valor: '0.01', percentual: null,
+  });
+  assert.equal(inventoryDifference('20', '-5', '4'), undefined);
+  assert.equal(inventoryDifference('20', '3.0000001', '4'), undefined);
+});
 const product: Product = { ...input, id: '9007199254740993', revisao: '2', unidade_sigla: 'kg', categoria_descricao: 'Cereais', pode_excluir: true, motivo_exclusao: null };
 const entry: EntradaInput = {
   data_entrada: '2026-11-09', fornecedor_id: '1', numero_nf: '000123', total_nota: '20', observacoes: '',

@@ -24,6 +24,7 @@ import { mealLabels } from './MenuSavedDrafts.tsx';
 import type { ConsultationReport } from '../services/stock-reports.ts';
 import { StockLedgerPanel } from './StockLedgerPanel.tsx';
 import { StockPeriodPanel } from './StockPeriodPanel.tsx';
+import { InventoryDifferenceDialog } from './InventoryDifferenceDialog.tsx';
 const CategoryPanel = lazy(() => import('./CategoryPanel.tsx').then(module => ({ default: module.CategoryPanel })));
 const MeasurePanel = lazy(() => import('./MeasurePanel.tsx').then(module => ({ default: module.MeasurePanel })));
 const SupplierPanel = lazy(() => import('./SupplierPanel.tsx').then(module => ({ default: module.SupplierPanel })));
@@ -124,6 +125,7 @@ function Balances({ api, unit, unitName, userName, canConsolidateLosses }: {
   api: StockApi; unit: string; unitName: string; userName: string; canConsolidateLosses: boolean;
 }) {
   const [ledgerProduct, setLedgerProduct] = useState<StockBalance>();
+  const [inventoryPosition, setInventoryPosition] = useState<StockBalance>();
   const [report, setReport] = useState<ConsultationReport>();
   const [rows, setRows] = useState<StockBalance[]>([]);
   const [loading, setLoading] = useState(true);
@@ -230,6 +232,7 @@ function Balances({ api, unit, unitName, userName, canConsolidateLosses }: {
     {error && <p role="alert" className="notice error">{error}</p>}
     {reportError && <p role="alert" className="notice error">{reportError}</p>}
     {report && <ReportPreview report={report} onClose={() => setReport(undefined)} />}
+    {inventoryPosition && <InventoryDifferenceDialog position={inventoryPosition} onClose={() => setInventoryPosition(undefined)} />}
     <div className="filters"><label className="field">Pesquisar saldos<input value={query} maxLength={200} placeholder="Produto, lote ou local" disabled={loading} onChange={event => setQuery(event.target.value)} /></label><button disabled={loading || !!error || !filtered.length} onClick={exportCsv}>Exportar saldos em CSV</button><button disabled={loading || !!error} onClick={() => setReport(balanceReport(filtered, unitName, query))}>Relatório de saldos</button></div>
     <div className="actions">
       <button disabled={loading || !!error || !!consultation} onClick={() => void openConsultation('valor')}>{consultation === 'valor' ? 'Consultando valor…' : 'Consultar valor imobilizado'}</button>
@@ -271,7 +274,7 @@ function Balances({ api, unit, unitName, userName, canConsolidateLosses }: {
     {!loading && !error && <p className="hint">{filtered.length} de {rows.length} posições da unidade selecionada. O CSV respeita a pesquisa.</p>}
     {loading ? <p role="status">Consultando saldos…</p> : !error && !rows.length ? <p className="empty">Nenhum saldo registrado nesta unidade.</p> : !error && !filtered.length ? <p className="empty">Nenhum saldo corresponde à pesquisa.</p> : !error && <div className="table-wrap" tabIndex={0} aria-label="Saldos por lote e local"><table>
       <thead><tr><th>Produto</th><th>Lote</th><th>Validade</th><th>Local</th><th>Saldo</th><th>Valor unitário</th><th>Ações</th></tr></thead>
-      <tbody>{filtered.map(row => <tr key={`${row.lote_id}-${row.camara_id}`}><th scope="row">{row.produto}</th><td>{row.lote}</td><td>{dateLabel(row.validade)}</td><td>{row.local}</td><td className="numeric">{decimalLabel(row.quantidade)} {row.unidade_medida}</td><td className="numeric">R$ {decimalLabel(row.valor_unitario, 2)}</td><td><div className="actions"><button type="button" disabled={!!consultation} aria-label={`Ver extrato de ${row.produto}, lote ${row.lote}`} onClick={() => setLedgerProduct(row)}>Ver extrato</button><button type="button" disabled={!!consultation} onClick={() => void traceLot(row.lote_id)} aria-label={`Rastrear lote ${row.lote}`}>Rastrear lote</button></div></td></tr>)}</tbody>
+      <tbody>{filtered.map(row => <tr key={`${row.lote_id}-${row.camara_id}`}><th scope="row">{row.produto}</th><td>{row.lote}</td><td>{dateLabel(row.validade)}</td><td>{row.local}</td><td className="numeric">{decimalLabel(row.quantidade)} {row.unidade_medida}</td><td className="numeric">R$ {decimalLabel(row.valor_unitario, 2)}</td><td><div className="actions"><button type="button" disabled={!!consultation} aria-label={`Ver extrato de ${row.produto}, lote ${row.lote}`} onClick={() => setLedgerProduct(row)}>Ver extrato</button><button type="button" disabled={!!consultation} onClick={() => void traceLot(row.lote_id)} aria-label={`Rastrear lote ${row.lote}`}>Rastrear lote</button><button type="button" disabled={!!consultation} onClick={() => setInventoryPosition(row)}>Simular contagem</button></div></td></tr>)}</tbody>
     </table></div>}
   </section>;
 }
