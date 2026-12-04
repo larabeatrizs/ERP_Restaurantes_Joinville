@@ -24,6 +24,8 @@ O saldo projetado descontará os cardápios anteriores ainda não consumidos. A 
 
 A previsão usa a margem padrão da unidade, com 5% na ausência de configuração. A ação **Ajustar margem** fica disponível para ADMIN e nutricionista vinculados, nas categorias de alimentos presentes no cardápio. Aceita zero e registra revisão, motivo e auditoria. Deixar o campo em branco restaura a margem da unidade. A tela recalcula o resumo e exibe a margem aplicada por produto também no CSV da previsão.
 
+Em 04/12, o primeiro recorte de RF-016 disponibiliza a simulação de divergência em **Saldo → Simular contagem** por lote e local. A quantidade é contagem menos saldo e o valor usa o custo do lote. O percentual expressa a magnitude em relação ao saldo de referência e fica indisponível com saldo zero. O teste exercita os 2 kg e 10% do exemplo CA-009. Abertura com data de corte, contagem persistida, aprovação por pessoa distinta, movimento de ajuste e integração a compras seguem no escopo de RF-016 e RN-033.
+
 ## Continuidade em 30/11/2026
 
 A prioridade é a [separação dos catálogos por unidade](../decisoes/DOM-003-CATALOGOS-POR-UNIDADE.md), antes de completar a carga inicial. Calendário das duas unidades, fichas versionadas e vínculos em cardápios rascunho foram publicados. A [ampliação operacional do ADMIN](../decisoes/DOM-004-ADMIN-OPERACIONAL.md) foi aplicada no staging. A consulta do ADMIN nas duas unidades foi verificada, e as jornadas administrativas e de cardápio ainda precisam das evidências aplicáveis de ponta a ponta.

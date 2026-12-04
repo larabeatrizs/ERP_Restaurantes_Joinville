@@ -215,6 +215,8 @@ a:focus-visible {
 .stock-main .table-wrap[aria-label='Saldos por lote e local'] td:nth-child(2) { min-width: 190px; }
 .stock-main .table-wrap[aria-label='Saldos por lote e local'] td:nth-child(3) { min-width: 112px; white-space: nowrap; }
 .stock-main .table-wrap[aria-label='Saldos por lote e local'] td:nth-child(4) { min-width: 180px; }
+.stock-main .table-wrap[aria-label='Saldos por lote e local'] td:last-child { min-width: 250px; }
+.stock-main .table-wrap[aria-label='Saldos por lote e local'] td:last-child button { white-space: nowrap; }
 button.confirm-receipt { background: #2f7d3a; border-color: #2f7d3a; }
 button.confirm-receipt:hover { background: #256530; border-color: #256530; }
 .side a:focus-visible,

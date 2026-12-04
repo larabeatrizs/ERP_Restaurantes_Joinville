@@ -434,6 +434,20 @@ test('RF-024 consulta origem e refeições vinculadas ao lote', async ({ page })
   await expect(inverse.getByRole('row').filter({ hasText: 'L-TESTE' })).toContainText('NF-123');
 });
 
+test('RF-016 simula divergência por lote e local usando a contagem digitada', async ({ page }) => {
+  await setup(page, { balances: [{ produto_id: productId, produto: 'Arroz branco', unidade_medida: 'kg',
+    lote_id: '20', lote: 'L-TESTE', validade: null, camara_id: '14', local: 'Seco', quantidade: '20', valor_unitario: '4' }] });
+  await navigate(page, 'Saldo');
+  await page.getByRole('button', { name: 'Simular contagem' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Simular divergência de inventário' });
+  await dialog.getByLabel('Quantidade contada em kg').fill('18');
+  await expect(dialog.getByText('-2 kg', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('R$ -8,00', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('10%', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Fechar simulação' }).click();
+  await expect(page.getByRole('cell', { name: '20 kg', exact: true })).toBeVisible();
+});
+
 test('medidas cadastra fator exato em português e reabre null sem alterar precisão',async({page})=>{
  const state=await setup(page);await navigate(page,'Unidades de medida');await page.getByRole('button',{name:'Incluir medida',exact:true}).click();await page.getByLabel('Descrição *',{exact:true}).fill('Miligrama teste');await page.getByLabel('Sigla *',{exact:true}).fill('MG');await page.getByLabel('Fator-base',{exact:true}).fill('0,000001');await page.getByRole('button',{name:'Salvar medida',exact:true}).click();await expect(page.getByText('Medida salva com sucesso.',{exact:true})).toBeVisible();expect(state.writes.at(-1).body.fator_base).toBe('0.000001');expect(state.writes.at(-1).body).not.toHaveProperty('status');
  await page.getByRole('button',{name:'Editar Miligrama teste',exact:true}).click();await page.getByLabel('Fator-base',{exact:true}).fill('');await page.getByRole('button',{name:'Salvar medida',exact:true}).click();await page.getByRole('button',{name:'Visualizar Miligrama teste',exact:true}).click();await expect(page.getByLabel('Fator-base',{exact:true})).toHaveValue('');await expect(page.getByLabel('Sigla *',{exact:true})).toBeDisabled();expect(state.writes.at(-1).body.fator_base).toBeNull();
