@@ -58,6 +58,33 @@ async function withdrawalSetup() {
  await db.exec("insert into erp.parametro_unidade(unidade_id,modo_saida,motivo_alteracao) values (1,'POSTERIOR','Preparação sintética de retirada') on conflict do nothing");
  await become(1);
 }
+
+test('RF-016 mantém abertura e contagem isoladas por unidade e distingue zero de pendência', async () => actor(1, async () => {
+  const p = await create();
+  await confirm((await receive(p.id)).id);
+  await db.exec('reset role');
+  const lote = (await db.query('select id::text from erp.lote where unidade_id=1')).rows[0].id;
+  const opening = `insert into erp.inventario(unidade_id,data_corte,escopo,camara_id,contagem_cega,aberto_por,referencia_em)
+    values (1,'2026-01-02','CAMARA',%s,true,'${uid(4)}',now())`;
+  await sqlRejects(opening.replace('%s', '2'), '23503');
+  await sqlRejects(opening.replace('%s', 'null'), '23514');
+  const id = (await db.query(opening.replace('%s', '1') + ' returning id::text')).rows[0].id;
+  const item = `insert into erp.inventario_item(unidade_id,inventario_id,lote_id,camara_id,quantidade_referencia,valor_unitario_referencia)
+    values(1,${id},${lote},%s,20,2.75)`;
+  await sqlRejects(item.replace('%s', '2'), '23503');
+  await db.exec(item.replace('%s', '1'));
+  await sqlRejects(item.replace('%s', '1'), '23505');
+  await sqlRejects('update erp.inventario_item set quantidade_contada=0', '23514');
+  assert.equal((await db.query('select quantidade_contada from erp.inventario_item')).rows[0].quantidade_contada, null);
+  await db.query('update erp.inventario_item set quantidade_contada=0,contado_por=$1,contado_em=now()', [uid(1)]);
+  assert.deepEqual((await db.query(`select quantidade_contada::text contada,quantidade_referencia::text referencia
+    from erp.inventario_item`)).rows[0], { contada: '0.000000', referencia: '20.000000' });
+  const saldo = (await db.query('select quantidade::text from erp.saldo_lote_local where lote_id=$1', [lote])).rows[0];
+  assert.equal(saldo.quantidade, '20.000000');
+  await become(4);
+  await sqlRejects('select * from erp.inventario', '42501');
+  await sqlRejects('select * from erp.inventario_item', '42501');
+}));
 const withdrawalInput = (produto_id, extra = {}) => ({ produto_id, quantidade: '5', retirado_por: 'Pessoa sintética da cozinha', chave: key(800), ...extra });
 const reviewInput = (r, extra = {}) => ({ id: r.id, revisao: r.revisao, estado: 'CONFERIDA', motivo: '', ...extra });
 
@@ -1420,7 +1447,7 @@ test('CARGA-002 conclui o mesmo nome em cada unidade sem expor origens cruzadas 
 
 test('schema novo tem RLS, executor restrito e nenhum DML cliente ou USAGE auth', async () => {
   const rows = (await db.query("select relname,relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='erp' and c.relkind='r'")).rows;
-  assert.equal(rows.length, 38); assert.ok(rows.every((r) => r.relrowsecurity));
+  assert.equal(rows.length, 40); assert.ok(rows.every((r) => r.relrowsecurity));
   const role = (await db.query("select rolcanlogin,rolsuper,rolbypassrls,rolcreatedb,rolcreaterole from pg_roles where rolname='erp_stock_writer'")).rows[0];
   assert.ok(Object.values(role).every((v) => v === false));
   const grants = (await db.query("select has_schema_privilege('erp_stock_writer','auth','USAGE') as auth_usage,pg_has_role('authenticated','erp_stock_writer','MEMBER') as member,has_schema_privilege('erp_stock_writer','erp_private','CREATE') as can_create")).rows[0];
