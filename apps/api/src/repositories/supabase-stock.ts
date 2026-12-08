@@ -10,7 +10,7 @@ import { isStockLossReport } from '@erp/contracts';
 import { isMenuCategoryMargin, isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuForecast, isMenuForecastDetail, isMenuForecastWithMargins, isMenuForecastWithStock, isMenuGrade, isMenuMealDishes, isMenuPublication, isPublishedMenuPage } from '@erp/contracts';
 import { isDishIngredients, isDishRecipe, isDishSearchPage } from '@erp/contracts';
 import { isStockPeriod } from '@erp/contracts';
-import { isInventoryOpened } from '@erp/contracts';
+import { isInventoryCounted, isInventoryOpened } from '@erp/contracts';
 
 function unavailable(): never { throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Serviço de estoque indisponível.'); }
 function catalogProduct(value: unknown): CatalogProduct {
@@ -320,6 +320,14 @@ export function createSupabaseStockSession(env: StockRuntimeEnv, token: string, 
         const result = await client.schema('erp').rpc('inventario_abrir', { p_unidade: unit, p_chave: key, p_dados: input });
         translate(result.error, result.status);
         if (!isInventoryOpened(result.data)) unavailable();
+        return result.data;
+      },
+      async countInventory(unit, id, input) {
+        const result = await client.schema('erp').rpc('inventario_contar', { p_unidade: unit, p_inventario: id, p_dados: input });
+        if (result.error?.code === 'PT412') throw new ApiError(412, 'PRECONDITION_FAILED', 'O inventário mudou. Atualize a revisão antes de contar.');
+        if (result.error?.code === 'PT409') throw new ApiError(409, 'STOCK_CONFLICT', 'A posição mudou e exige nova referência e contagem.');
+        translate(result.error, result.status);
+        if (!isInventoryCounted(result.data) || result.data.inventario_id !== id) unavailable();
         return result.data;
       },
       async availableProducts(unit, query) {

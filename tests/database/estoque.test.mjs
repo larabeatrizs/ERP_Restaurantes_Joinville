@@ -59,7 +59,7 @@ async function withdrawalSetup() {
  await become(1);
 }
 
-test('RF-016 abre inventário com saldo de referência, auditoria e reenvio seguro', async () => actor(1, async () => {
+test('RF-016 abre inventário, registra zero e protege a referência contra movimentações', async () => actor(1, async () => {
   const p = await create();
   await confirm((await receive(p.id)).id);
   const day = (await db.query("select (clock_timestamp() at time zone 'America/Sao_Paulo')::date::text as dia")).rows[0].dia;
@@ -81,6 +81,24 @@ test('RF-016 abre inventário com saldo de referência, auditoria e reenvio segu
     where i.inventario_id=$1`, [opened.inventario_id]);
   assert.deepEqual(items.rows, [{ quantidade: '20.000000', valor: '2.750000', marcou: true, quantidade_contada: null }]);
   assert.equal((await db.query("select count(*)::int n from erp.auditoria_estoque where acao='inventario_abrir'")).rows[0].n, 1);
+  const lote = (await db.query('select lote_id::text from erp.inventario_item')).rows[0].lote_id;
+  const count = { revisao: '1', lote_id: lote, camara_id: '1', quantidade: '0' };
+  const contar = (value = count, unit = 1) =>
+    `select erp.inventario_contar(${unit},${opened.inventario_id},'${JSON.stringify(value)}') as resultado`;
+  await become(4);
+  await sqlRejects(contar(), 'PT403');
+  await become(1);
+  await sqlRejects(contar(count, 2), 'PT404');
+  await sqlRejects(contar({ ...count, camara_id: '3' }), 'PT404');
+  assert.deepEqual((await db.query(contar())).rows[0].resultado, { ...opened, revisao: '2' });
+  assert.equal((await rpc('saldos')).saldos[0].quantidade, '20.000000');
+  await sqlRejects(contar(), 'PT412');
+  await withdrawalSetup();
+  await withdrawal('registrar', withdrawalInput(p.id));
+  await sqlRejects(contar({ ...count, revisao: '2' }), 'PT409');
+  await db.exec('reset role');
+  assert.equal((await db.query('select quantidade_contada::text as q from erp.inventario_item')).rows[0].q, '0.000000');
+  assert.equal((await db.query("select count(*)::int n from erp.auditoria_estoque where acao='inventario_contar'")).rows[0].n, 1);
 }));
 
 test('RF-016 mantém abertura e contagem isoladas por unidade e distingue zero de pendência', async () => actor(1, async () => {

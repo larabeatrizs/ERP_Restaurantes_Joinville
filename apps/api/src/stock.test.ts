@@ -150,6 +150,10 @@ function fixture(options: { authError?: Error; repositoryError?: Error } = {}) {
       collect('openInventory', unit, key, input);
       return { inventario_id: product.id };
     },
+    async countInventory(unit, id, input) {
+      collect('countInventory', unit, id, input);
+      return { inventario_id: id, revisao: '2' };
+    },
     async products(unit, query) { collect('products', unit, query); return { produtos: [product], total: 1 }; },
     async availableProducts(unit, query) { collect('availableProducts', unit, query); return { produtos: [product], total: 1 }; },
     async linkProduct(unit, id, value) { collect('linkProduct', unit, id, value); return { produto: product }; },
@@ -212,6 +216,18 @@ test('RF-016 abre inventário pela API com chave de reenvio e sem aceitar dados 
   assert.equal(response.status, 201);
   assert.deepEqual(await response.json(), { inventario_id: product.id });
   assert.deepEqual(calls, [{ name: 'openInventory', args: ['1', key, opening] }]);
+});
+
+test('RF-016 envia contagem exata e recebe somente o identificador e a revisão', async () => {
+  const { app, calls } = fixture();
+  const path = '/estoque/inventarios/' + product.id + '/contagens';
+  const count = { revisao: '1', lote_id: product.id, camara_id: '1', quantidade: '0' };
+  assert.equal((await app.fetch(request(path, 'POST', { ...count, saldo_referencia: '20' }))).status, 422);
+  assert.equal((await app.fetch(request(path, 'POST', { ...count, quantidade: 0 }))).status, 422);
+  const response = await app.fetch(request(path, 'POST', count));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { inventario_id: product.id, revisao: '2' });
+  assert.deepEqual(calls, [{ name: 'countInventory', args: ['1', product.id, count] }]);
 });
 
 test('RF-005 cria versão seguinte sem aceitar alterações na identidade do prato', async () => {

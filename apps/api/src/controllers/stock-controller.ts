@@ -1,5 +1,5 @@
 import { readJson } from './read-json.ts';
-import { isInventoryOpeningInput } from '@erp/contracts';
+import { isInventoryCountInput, isInventoryOpeningInput } from '@erp/contracts';
 import { isStockLossReportQuery } from '@erp/contracts';
 import { isStockPeriodChange, isStockPeriodMonth } from '@erp/contracts';
 import { isMenuCategoryMarginInput, isMenuDishChange, isMenuDraft, isMenuEstimateChanges, isMenuMeal, isMenuPeriod, isMenuPublicationInput } from '@erp/contracts';
@@ -63,10 +63,11 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   const menuMargin = /^cardapios\/margens\/([^/]+)$/.exec(route)?.[1];
   const stockPeriod = route === 'estoque/periodo';
   const inventory = route === 'estoque/inventarios';
+  const inventoryCount = /^estoque\/inventarios\/([^/]+)\/contagens$/.exec(route)?.[1];
   const dish = /^pratos\/([^/]+)$/.exec(route)?.[1];
   const dishVersions = /^pratos\/([^/]+)\/versoes$/.exec(route)?.[1];
   const allow = menuMargin || menuVersion || menuDishes || stockPeriod ? 'GET, PATCH' : productEdit ? 'PATCH, DELETE' : confirmation || productLink || productStatus || importedCompletion || lossReview || lossBatch || dishVersions || menuPublication ? 'POST' : route === 'produtos' || route === 'entradas' || route === 'pratos' || lossRegistration || menu ? 'GET, POST' : 'GET';
-  const allowed = inventory ? 'POST' : allow;
+  const allowed = inventory || inventoryCount ? 'POST' : allow;
   if (!allowed.split(', ').includes(request.method)) return methodDenied(allowed, request.method === 'HEAD');
   const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
   if (!token) throw new ApiError(401, 'UNAUTHORIZED', 'Informe uma sessão válida.');
@@ -109,6 +110,13 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
     if (!isMenuPublicationInput(input)) invalid();
     if (!session.repository.publishMenu) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Publicação indisponível.');
     return reply(await session.repository.publishMenu(unit, menuPublication, input));
+  }
+  if (inventoryCount) {
+    if (!isStockId(inventoryCount)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
+    const input = await readJson(request);
+    if (new URL(request.url).search || !isInventoryCountInput(input)) invalid();
+    if (!session.repository.countInventory) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Contagem de inventário indisponível.');
+    return reply(await session.repository.countInventory(unit, inventoryCount, input));
   }
   if (inventory) {
     const body = await readJson(request);
