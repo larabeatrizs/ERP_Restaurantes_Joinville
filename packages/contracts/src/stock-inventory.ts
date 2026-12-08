@@ -25,6 +25,13 @@ export interface InventoryCountInput {
   quantidade: string;
 }
 
+export interface InventoryCounted extends InventoryOpened { revisao: string }
+
+export function isInventoryCounted(value: unknown): value is InventoryCounted {
+  return isRecord(value) && hasExactFields(value, ['inventario_id', 'revisao'])
+    && isStockId(value.inventario_id) && isStockId(value.revisao);
+}
+
 function isInventoryScope(value: unknown): value is InventoryScope {
   if (!isRecord(value)) return false;
   switch (value.tipo) {
