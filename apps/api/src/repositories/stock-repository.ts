@@ -6,6 +6,7 @@ export interface StockRuntimeEnv { SUPABASE_URL?: string; SUPABASE_PUBLISHABLE_K
 export interface StockRepository {
   openInventory?(unit: string, key: string, input: import('@erp/contracts').InventoryOpeningInput): Promise<import('@erp/contracts').InventoryOpened>;
   countInventory?(unit: string, id: string, input: import('@erp/contracts').InventoryCountInput): Promise<import('@erp/contracts').InventoryCounted>;
+  readInventory?(unit: string, id: string | null, offset: number): Promise<import('@erp/contracts').InventoryDetail | import('@erp/contracts').InventoryList>;
   dishIngredients?(unit: string, query: string): Promise<{ insumos: import('@erp/contracts').DishIngredientOption[] }>;
   searchDishes?(unit: string, query: import('@erp/contracts').DishSearchQuery): Promise<import('@erp/contracts').DishSearchPage>;
   createDishRecipe?(unit: string, input: import('@erp/contracts').DishRecipeInput): Promise<import('@erp/contracts').DishRecipe>;

@@ -63,11 +63,12 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   const menuMargin = /^cardapios\/margens\/([^/]+)$/.exec(route)?.[1];
   const stockPeriod = route === 'estoque/periodo';
   const inventory = route === 'estoque/inventarios';
+  const inventoryDetail = /^estoque\/inventarios\/([^/]+)$/.exec(route)?.[1];
   const inventoryCount = /^estoque\/inventarios\/([^/]+)\/contagens$/.exec(route)?.[1];
   const dish = /^pratos\/([^/]+)$/.exec(route)?.[1];
   const dishVersions = /^pratos\/([^/]+)\/versoes$/.exec(route)?.[1];
   const allow = menuMargin || menuVersion || menuDishes || stockPeriod ? 'GET, PATCH' : productEdit ? 'PATCH, DELETE' : confirmation || productLink || productStatus || importedCompletion || lossReview || lossBatch || dishVersions || menuPublication ? 'POST' : route === 'produtos' || route === 'entradas' || route === 'pratos' || lossRegistration || menu ? 'GET, POST' : 'GET';
-  const allowed = inventory || inventoryCount ? 'POST' : allow;
+  const allowed = inventory ? 'GET, POST' : inventoryCount ? 'POST' : allow;
   if (!allowed.split(', ').includes(request.method)) return methodDenied(allowed, request.method === 'HEAD');
   const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
   if (!token) throw new ApiError(401, 'UNAUTHORIZED', 'Informe uma sessão válida.');
@@ -110,6 +111,15 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
     if (!isMenuPublicationInput(input)) invalid();
     if (!session.repository.publishMenu) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Publicação indisponível.');
     return reply(await session.repository.publishMenu(unit, menuPublication, input));
+  }
+  if ((inventory || inventoryDetail) && request.method === 'GET') {
+    if (inventoryDetail && !isStockId(inventoryDetail)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
+    const query = new URL(request.url).searchParams;
+    const offset = query.get('offset') ?? '0';
+    if ((query.size && (query.size !== 1 || !query.has('offset'))) || !/^(0|[1-9]\d{0,9})$/.test(offset)
+      || Number(offset) > 2147483647) invalid();
+    if (!session.repository.readInventory) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Consulta de inventário indisponível.');
+    return reply(await session.repository.readInventory(unit, inventoryDetail ?? null, Number(offset)));
   }
   if (inventoryCount) {
     if (!isStockId(inventoryCount)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');

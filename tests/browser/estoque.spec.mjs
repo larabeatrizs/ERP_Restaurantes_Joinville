@@ -460,6 +460,36 @@ test('RF-016 abre inventário por câmara e reenvia a mesma solicitação após 
     escopo: { tipo: 'CAMARA', camara_id: chamber }, contagem_cega: true });
 });
 
+test('RF-016 consulta inventário cego e registra uma contagem de zero', async ({ page }) => {
+  await setup(page);
+  const summary = { inventario_id: '91', data_corte: '2026-12-08', escopo: 'GERAL', contagem_cega: true };
+  let count = null;
+  const item = { lote_id: '20', camara_id: '14', produto: 'Arroz branco', lote: 'L-TESTE', camara: 'Seco', medida: 'kg', referencia: null };
+  await page.route('**/estoque/inventarios**', route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('/contagens')) {
+      expect(request.postDataJSON()).toEqual({ revisao: '1', lote_id: '20', camara_id: '14', quantidade: '0' });
+      count = '0.000000';
+      return route.fulfill({ json: { inventario_id: '91', revisao: '2' } });
+    }
+    if (path.endsWith('/91')) return route.fulfill({ json: { ...summary, revisao: count === null ? '1' : '2',
+      pode_contar: true, itens: [{ ...item, contagem: count }], mais: false } });
+    return route.fulfill({ json: { inventarios: [summary], mais: false } });
+  });
+  await navigate(page, 'Saldo');
+  await page.getByRole('button', { name: 'Consultar inventários' }).click();
+  await page.getByRole('button', { name: 'Abrir inventário #91' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Inventário #91' });
+  await expect(dialog.getByRole('cell', { name: 'Pendente' })).toBeVisible();
+  await expect(dialog.getByRole('columnheader', { name: 'Referência' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Contar Arroz branco, lote L-TESTE, Seco' }).click();
+  await dialog.getByLabel('Quantidade contada (kg)').fill('0');
+  await dialog.getByRole('button', { name: 'Salvar contagem' }).click();
+  await expect(dialog.getByText('Contagem registrada.')).toBeVisible();
+  await expect(dialog.getByRole('cell', { name: '0 kg' })).toBeVisible();
+});
+
 test('RF-016 simula divergência por lote e local usando a contagem digitada', async ({ page }) => {
   await setup(page, { balances: [{ produto_id: productId, produto: 'Arroz branco', unidade_medida: 'kg',
     lote_id: '20', lote: 'L-TESTE', validade: null, camara_id: '14', local: 'Seco', quantidade: '20', valor_unitario: '4' }] });

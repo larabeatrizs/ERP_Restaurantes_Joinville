@@ -89,8 +89,18 @@ test('RF-016 abre inventário, registra zero e protege a referência contra movi
   await sqlRejects(contar(), 'PT403');
   await become(1);
   await sqlRejects(contar(count, 2), 'PT404');
+  const read = (unit, id, offset = 0) => db.query('select erp.inventario_consultar($1,$2,$3) as resultado', [unit, id, offset])
+    .then(result => result.rows[0].resultado);
+  assert.equal((await read(1, null)).inventarios[0].inventario_id, opened.inventario_id);
+  const blind = await read(1, opened.inventario_id);
+  assert.equal(blind.pode_contar, true);
+  assert.equal(blind.itens[0].referencia, null);
+  assert.equal(blind.itens[0].contagem, null);
+  assert.deepEqual((await read(1, opened.inventario_id, 50)).itens, []);
+  await sqlRejects(`select erp.inventario_consultar(2,${opened.inventario_id},0)`, 'PT404');
   await sqlRejects(contar({ ...count, camara_id: '3' }), 'PT404');
   assert.deepEqual((await db.query(contar())).rows[0].resultado, { ...opened, revisao: '2' });
+  assert.equal((await read(1, opened.inventario_id)).itens[0].contagem, '0.000000');
   assert.equal((await rpc('saldos')).saldos[0].quantidade, '20.000000');
   await sqlRejects(contar(), 'PT412');
   await withdrawalSetup();

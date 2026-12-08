@@ -1,5 +1,5 @@
 import { isRecord } from './index.ts';
-import { hasExactFields, isIsoDate, isStockDecimal, isStockId } from './stock.ts';
+import { hasExactFields, isIsoDate, isStockDecimal, isStockId, isText } from './stock.ts';
 
 export type InventoryScope =
   | { tipo: 'GERAL' }
@@ -26,6 +26,40 @@ export interface InventoryCountInput {
 }
 
 export interface InventoryCounted extends InventoryOpened { revisao: string }
+
+export interface InventorySummary extends InventoryOpened {
+  data_corte: string; escopo: InventoryScope['tipo']; contagem_cega: boolean;
+}
+export interface InventoryList { inventarios: InventorySummary[]; mais: boolean }
+export interface InventoryPosition {
+  lote_id: string; camara_id: string; lote: string; produto: string; camara: string; medida: string;
+  contagem: string | null; referencia: string | null;
+}
+export interface InventoryDetail extends InventorySummary, InventoryCounted {
+  pode_contar: boolean; itens: InventoryPosition[]; mais: boolean;
+}
+
+const summaryFields = ['inventario_id', 'data_corte', 'escopo', 'contagem_cega'];
+function inventorySummary(value: Record<string, unknown>): boolean {
+  return isStockId(value.inventario_id) && isIsoDate(value.data_corte) && typeof value.contagem_cega === 'boolean'
+    && (value.escopo === 'GERAL' || value.escopo === 'CATEGORIA' || value.escopo === 'CAMARA');
+}
+export function isInventoryList(value: unknown): value is InventoryList {
+  return isRecord(value) && hasExactFields(value, ['inventarios', 'mais']) && typeof value.mais === 'boolean'
+    && Array.isArray(value.inventarios) && value.inventarios.length <= 25
+    && value.inventarios.every(row => isRecord(row) && hasExactFields(row, summaryFields) && inventorySummary(row));
+}
+export function isInventoryDetail(value: unknown): value is InventoryDetail {
+  return isRecord(value) && hasExactFields(value, [...summaryFields, 'revisao', 'pode_contar', 'itens', 'mais'])
+    && inventorySummary(value) && isStockId(value.revisao) && typeof value.pode_contar === 'boolean'
+    && typeof value.mais === 'boolean' && Array.isArray(value.itens) && value.itens.length <= 50
+    && value.itens.every(row => isRecord(row)
+      && hasExactFields(row, ['lote_id', 'camara_id', 'lote', 'produto', 'camara', 'medida', 'contagem', 'referencia'])
+      && isStockId(row.lote_id) && isStockId(row.camara_id)
+      && isText(row.lote, 100) && isText(row.produto, 200) && isText(row.camara, 200) && isText(row.medida, 100)
+      && (row.contagem === null || isStockDecimal(row.contagem))
+      && (value.contagem_cega ? row.referencia === null : isStockDecimal(row.referencia)));
+}
 
 export function isInventoryCounted(value: unknown): value is InventoryCounted {
   return isRecord(value) && hasExactFields(value, ['inventario_id', 'revisao'])
