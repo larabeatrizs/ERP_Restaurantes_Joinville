@@ -50,9 +50,19 @@ No modo Posterior do RP1, guardar o modo usado no documento para preservar a sem
 
 CA-009/021 exigem comparar contagem com saldo e ajustar a diferença aprovada. O desenho deve preservar saldo de referência, instante/marca do livro, autor e contagem. Uma diferença de -2 kg observada num saldo 40 não significa gravar saldo 38 se houve consumo depois da contagem.
 
-A política operacional precisa ser revisada antes de DB-001 implementar inventário: pausa controlada das operações no escopo durante contagem, ou reconciliação dos movimentos entre corte/contagem/aprovação com protocolo de contagem verificável. Não manter lock de banco durante trabalho humano. Como alternativa conservadora para o primeiro recorte, invalidar contagem que teve movimento após a referência e exigir nova contagem, **se aprovada como rotina do produto**. Nenhuma dessas alternativas foi escolhida automaticamente.
+As operações de estoque continuam durante o inventário. Um movimento posterior à referência de um item exige atualizar a referência e recontar somente o lote e a câmara afetados, na mesma unidade. A regra se aplica mesmo quando os movimentos se compensam e o saldo líquido volta ao valor anterior. Uma transferência afeta a origem e o destino.
 
-O contrato de entrada em `packages/contracts/src/stock-inventory.ts` valida a data de corte, um escopo geral ou parcial e a opção de contagem cega. Uma contagem informa lote e câmara, quantidade decimal e revisão esperada. O servidor terá de obter a unidade, as permissões e o saldo de referência a partir de fontes confiáveis e validar os vínculos. O contrato ainda não fixa o instante efetivo do corte ou o tratamento de movimentos concorrentes.
+O contrato de entrada em `packages/contracts/src/stock-inventory.ts` valida a data de corte, um escopo geral ou parcial e a opção de contagem cega. Uma contagem informa lote e câmara, quantidade decimal e revisão esperada. O servidor terá de obter a unidade, as permissões e o saldo de referência a partir de fontes confiáveis e validar os vínculos.
+
+| Cenário | Resultado esperado | Evidência a produzir |
+| --- | --- | --- |
+| Saída de 2 kg e entrada de 2 kg após a referência | O item exige recontagem, pois houve movimentação. | Dois movimentos com saldo líquido zero invalidam a contagem. |
+| Movimento do mesmo lote em outra câmara | A contagem da câmara de referência continua válida. | A invalidação respeita unidade, lote e câmara. |
+| Movimento durante a aprovação | O ajuste só pode usar uma contagem válida após obter os locks da transação. | Duas sessões demonstram que movimento e aprovação são serializados e que uma rejeição deixa saldo e livro intactos. |
+
+A base de persistência do PR #144 armazena a data de corte separadamente do instante da referência, além da quantidade e do valor de referência por lote e câmara. A implementação deve capturar a referência e uma marca do livro na mesma transação, sob a proteção usada pelas escritas do estoque. A marca deve distinguir movimentos confirmados depois da captura, inclusive quando o lançamento tem data retroativa. Durante a recontagem, a nova referência passa a valer somente para o item afetado. Locks de banco duram apenas durante gravações e verificações transacionais.
+
+O significado da data de corte para referências históricas ainda precisa ser confirmado. O teste da base verifica isolamento e distingue contagem zero de contagem pendente. A captura operacional, a recontagem e os ajustes dos CA-009 e CA-021 ainda precisam de implementação e testes.
 
 Na aprovação, verificar identidade distinta e executar o ajuste atomicamente sob locks; impedir dupla aplicação. Movimentos no período fechado exigem reabertura autorizada. A sugestão de compra seguinte usa o saldo reconciliado, não soma a divergência uma segunda vez.
 
