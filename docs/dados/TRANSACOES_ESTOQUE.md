@@ -62,7 +62,7 @@ O contrato de entrada em `packages/contracts/src/stock-inventory.ts` valida a da
 
 A base de persistência do PR #144 armazena a data de corte separadamente do instante da referência, além da quantidade e do valor de referência por lote e câmara. A implementação deve capturar a referência e uma marca do livro na mesma transação, sob a proteção usada pelas escritas do estoque. A marca deve distinguir movimentos confirmados depois da captura, inclusive quando o lançamento tem data retroativa. Durante a recontagem, a nova referência passa a valer somente para o item afetado. Locks de banco duram apenas durante gravações e verificações transacionais.
 
-O significado da data de corte para referências históricas ainda precisa ser confirmado. O teste da base verifica isolamento e distingue contagem zero de contagem pendente. A captura operacional, a recontagem e os ajustes dos CA-009 e CA-021 ainda precisam de implementação e testes.
+Na abertura inicial, a data de corte é o dia da abertura em `America/Sao_Paulo`. O comando de abertura exige gestor com vínculo ativo e registra, em uma transação, o cabeçalho, os itens do escopo, o saldo e valor de referência, a marca do livro por posição e a auditoria. O reenvio da mesma chave e dos mesmos dados recupera a abertura anterior. A aprovação ainda precisa validar a marca sob lock, incluindo a serialização com todas as origens de movimentação. A interface, a recontagem e os ajustes dos CA-009 e CA-021 seguem pendentes.
 
 Na aprovação, verificar identidade distinta e executar o ajuste atomicamente sob locks; impedir dupla aplicação. Movimentos no período fechado exigem reabertura autorizada. A sugestão de compra seguinte usa o saldo reconciliado, não soma a divergência uma segunda vez.
 

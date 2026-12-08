@@ -59,6 +59,30 @@ async function withdrawalSetup() {
  await become(1);
 }
 
+test('RF-016 abre inventário com saldo de referência, auditoria e reenvio seguro', async () => actor(1, async () => {
+  const p = await create();
+  await confirm((await receive(p.id)).id);
+  const day = (await db.query("select (clock_timestamp() at time zone 'America/Sao_Paulo')::date::text as dia")).rows[0].dia;
+  const input = { data_corte: day, escopo: { tipo: 'CAMARA', camara_id: '1' }, contagem_cega: true };
+  const query = (value, unit = 1) => `select erp.inventario_abrir(${unit},'${key(998)}','${JSON.stringify(value)}') as resultado`;
+  await sqlRejects(query(input), 'PT403');
+  await become(4);
+  await sqlRejects(query(input, 2), 'PT404');
+  await sqlRejects(query({ ...input, data_corte: '2000-01-01' }), 'PT422');
+  await sqlRejects(query({ ...input, escopo: { tipo: 'CAMARA', camara_id: '2' } }), 'PT422');
+  const opened = (await db.query(query(input))).rows[0].resultado;
+  assert.deepEqual((await db.query(query(input))).rows[0].resultado, opened);
+  await sqlRejects(query({ ...input, contagem_cega: false }), 'PT409');
+  await sqlRejects('select * from erp.inventario_item', '42501');
+  await db.exec('reset role');
+  const items = await db.query(`select i.quantidade_referencia::text as quantidade, i.valor_unitario_referencia::text as valor,
+    i.referencia_movimento_id=m.id as marcou, i.quantidade_contada
+    from erp.inventario_item i join erp.movimento_estoque m using (unidade_id,lote_id,camara_id)
+    where i.inventario_id=$1`, [opened.inventario_id]);
+  assert.deepEqual(items.rows, [{ quantidade: '20.000000', valor: '2.750000', marcou: true, quantidade_contada: null }]);
+  assert.equal((await db.query("select count(*)::int n from erp.auditoria_estoque where acao='inventario_abrir'")).rows[0].n, 1);
+}));
+
 test('RF-016 mantém abertura e contagem isoladas por unidade e distingue zero de pendência', async () => actor(1, async () => {
   const p = await create();
   await confirm((await receive(p.id)).id);
