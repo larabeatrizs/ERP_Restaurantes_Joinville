@@ -434,6 +434,32 @@ test('RF-024 consulta origem e refeições vinculadas ao lote', async ({ page })
   await expect(inverse.getByRole('row').filter({ hasText: 'L-TESTE' })).toContainText('NF-123');
 });
 
+test('RF-016 abre inventário por câmara e reenvia a mesma solicitação após falha', async ({ page }) => {
+  await setup(page);
+  const writes = [];
+  await page.route('**/estoque/inventarios', route => {
+    writes.push(route.request().postDataJSON());
+    return writes.length === 1 ? route.fulfill({ status: 503, json: {} })
+      : route.fulfill({ status: 201, json: { inventario_id: '9007199254740999' } });
+  });
+  await navigate(page, 'Saldo');
+  await page.getByRole('button', { name: 'Abrir inventário' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Abrir inventário' });
+  await dialog.getByLabel('Escopo').selectOption('CAMARA');
+  const selection = dialog.getByRole('combobox', { name: 'Câmara', exact: true });
+  await selection.selectOption({ index: 1 });
+  const chamber = await selection.inputValue();
+  await dialog.getByLabel('Contagem cega').check();
+  await dialog.getByRole('button', { name: 'Confirmar abertura' }).click();
+  await expect(dialog.getByLabel('Escopo')).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Reenviar abertura' }).click();
+  await expect(page.getByRole('status')).toContainText('Inventário #9007199254740999 aberto.');
+  expect(writes).toHaveLength(2);
+  expect(writes[0]).toEqual(writes[1]);
+  expect(writes[0]).toMatchObject({ data_corte: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    escopo: { tipo: 'CAMARA', camara_id: chamber }, contagem_cega: true });
+});
+
 test('RF-016 simula divergência por lote e local usando a contagem digitada', async ({ page }) => {
   await setup(page, { balances: [{ produto_id: productId, produto: 'Arroz branco', unidade_medida: 'kg',
     lote_id: '20', lote: 'L-TESTE', validade: null, camara_id: '14', local: 'Seco', quantidade: '20', valor_unitario: '4' }] });
