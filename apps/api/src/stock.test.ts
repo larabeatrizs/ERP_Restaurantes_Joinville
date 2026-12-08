@@ -146,6 +146,10 @@ function fixture(options: { authError?: Error; repositoryError?: Error } = {}) {
     async pendingLosses(unit) { collect('pendingLosses', unit); return { unidade_id: unit, perdas: [] }; },
     async reviewLoss(unit, id, decision) { collect('reviewLoss', unit, id, decision); return { id, estado: decision }; },
     async context(unit) { collect('context', unit); return context; },
+    async openInventory(unit, key, input) {
+      collect('openInventory', unit, key, input);
+      return { inventario_id: product.id };
+    },
     async products(unit, query) { collect('products', unit, query); return { produtos: [product], total: 1 }; },
     async availableProducts(unit, query) { collect('availableProducts', unit, query); return { produtos: [product], total: 1 }; },
     async linkProduct(unit, id, value) { collect('linkProduct', unit, id, value); return { produto: product }; },
@@ -195,6 +199,19 @@ test('RF-005 valida busca, gravação e número de versão da ficha', async () =
     { name: 'createDishRecipe', args: ['1', input] },
     { name: 'dishRecipe', args: ['1', '91', '1'] },
   ]);
+});
+
+test('RF-016 abre inventário pela API com chave de reenvio e sem aceitar dados de autoridade', async () => {
+  const { app, calls } = fixture();
+  const path = '/estoque/inventarios';
+  const opening = { data_corte: '2026-12-08', escopo: { tipo: 'GERAL' }, contagem_cega: true };
+  assert.equal((await app.fetch(new Request(base + path, { method: 'POST' }))).status, 401);
+  assert.equal((await app.fetch(request(path, 'POST', opening))).status, 422);
+  assert.equal((await app.fetch(request(path, 'POST', { ...opening, chave: key, unidade_id: '2' }))).status, 422);
+  const response = await app.fetch(request(path, 'POST', { ...opening, chave: key }));
+  assert.equal(response.status, 201);
+  assert.deepEqual(await response.json(), { inventario_id: product.id });
+  assert.deepEqual(calls, [{ name: 'openInventory', args: ['1', key, opening] }]);
 });
 
 test('RF-005 cria versão seguinte sem aceitar alterações na identidade do prato', async () => {

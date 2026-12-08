@@ -25,6 +25,7 @@ import type { ConsultationReport } from '../services/stock-reports.ts';
 import { StockLedgerPanel } from './StockLedgerPanel.tsx';
 import { StockPeriodPanel } from './StockPeriodPanel.tsx';
 import { InventoryDifferenceDialog } from './InventoryDifferenceDialog.tsx';
+import { InventoryOpeningDialog } from './InventoryOpeningDialog.tsx';
 const CategoryPanel = lazy(() => import('./CategoryPanel.tsx').then(module => ({ default: module.CategoryPanel })));
 const MeasurePanel = lazy(() => import('./MeasurePanel.tsx').then(module => ({ default: module.MeasurePanel })));
 const SupplierPanel = lazy(() => import('./SupplierPanel.tsx').then(module => ({ default: module.SupplierPanel })));
@@ -115,17 +116,19 @@ export function StockPanel({ api, stock, categories, measures, suppliers, calend
         {page === 'produtos' && <ProductPanel key={unit} api={stock} unit={unit} unitName={units.find(item => item.id === unit)?.nome ?? ''} context={context} onDirty={setDirty} onBusy={setBusy} />}
         {page === 'recebimentos' && <ReceiptPanel key={unit} api={stock} unit={unit} unitName={units.find(item => item.id === unit)?.nome ?? ''} context={context} onDirty={setDirty} onBusy={setBusy} />}
         {page === 'saldo' && <Balances key={unit} api={stock} unit={unit} unitName={units.find(item => item.id === unit)?.nome ?? ''} userName={userName}
-          canConsolidateLosses={context.capacidades.perdas_consolidar === true} />}
+          context={context} onBusy={setBusy} canConsolidateLosses={context.capacidades.perdas_consolidar === true} />}
       </>}
     </main>
   </div>;
 }
 
-function Balances({ api, unit, unitName, userName, canConsolidateLosses }: {
-  api: StockApi; unit: string; unitName: string; userName: string; canConsolidateLosses: boolean;
+function Balances({ api, unit, unitName, userName, context, onBusy, canConsolidateLosses }: {
+  api: StockApi; unit: string; unitName: string; userName: string; context: StockContext; onBusy: (busy: boolean) => void; canConsolidateLosses: boolean;
 }) {
   const [ledgerProduct, setLedgerProduct] = useState<StockBalance>();
   const [inventoryPosition, setInventoryPosition] = useState<StockBalance>();
+  const [openingInventory, setOpeningInventory] = useState(false);
+  const [openedInventory, setOpenedInventory] = useState<string>();
   const [report, setReport] = useState<ConsultationReport>();
   const [rows, setRows] = useState<StockBalance[]>([]);
   const [loading, setLoading] = useState(true);
@@ -233,8 +236,12 @@ function Balances({ api, unit, unitName, userName, canConsolidateLosses }: {
     {reportError && <p role="alert" className="notice error">{reportError}</p>}
     {report && <ReportPreview report={report} onClose={() => setReport(undefined)} />}
     {inventoryPosition && <InventoryDifferenceDialog position={inventoryPosition} onClose={() => setInventoryPosition(undefined)} />}
+    {openingInventory && <InventoryOpeningDialog api={api} unit={unit} context={context} onBusy={onBusy}
+      onClose={() => setOpeningInventory(false)} onOpened={id => { setOpenedInventory(id); setOpeningInventory(false); }} />}
+    {openedInventory && <p role="status" className="notice">Inventário #{openedInventory} aberto.</p>}
     <div className="filters"><label className="field">Pesquisar saldos<input value={query} maxLength={200} placeholder="Produto, lote ou local" disabled={loading} onChange={event => setQuery(event.target.value)} /></label><button disabled={loading || !!error || !filtered.length} onClick={exportCsv}>Exportar saldos em CSV</button><button disabled={loading || !!error} onClick={() => setReport(balanceReport(filtered, unitName, query))}>Relatório de saldos</button></div>
     <div className="actions">
+      <button type="button" onClick={() => { setOpenedInventory(undefined); setOpeningInventory(true); }}>Abrir inventário</button>
       <button disabled={loading || !!error || !!consultation} onClick={() => void openConsultation('valor')}>{consultation === 'valor' ? 'Consultando valor…' : 'Consultar valor imobilizado'}</button>
       <button disabled={!!consultation} onClick={() => void openConsultation('validade')}>{consultation === 'validade' ? 'Consultando vencimentos…' : 'Consultar vencimentos'}</button>
       <button disabled={!!consultation} onClick={() => void openConsultation('minimo')}>{consultation === 'minimo' ? 'Consultando mínimo…' : 'Consultar estoque mínimo'}</button>

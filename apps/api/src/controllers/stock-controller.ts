@@ -1,4 +1,5 @@
 import { readJson } from './read-json.ts';
+import { isInventoryOpeningInput } from '@erp/contracts';
 import { isStockLossReportQuery } from '@erp/contracts';
 import { isStockPeriodChange, isStockPeriodMonth } from '@erp/contracts';
 import { isMenuCategoryMarginInput, isMenuDishChange, isMenuDraft, isMenuEstimateChanges, isMenuMeal, isMenuPeriod, isMenuPublicationInput } from '@erp/contracts';
@@ -61,10 +62,12 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   const menuForecast = /^cardapios\/publicados\/([^/]+)\/previsao$/.exec(route)?.[1];
   const menuMargin = /^cardapios\/margens\/([^/]+)$/.exec(route)?.[1];
   const stockPeriod = route === 'estoque/periodo';
+  const inventory = route === 'estoque/inventarios';
   const dish = /^pratos\/([^/]+)$/.exec(route)?.[1];
   const dishVersions = /^pratos\/([^/]+)\/versoes$/.exec(route)?.[1];
   const allow = menuMargin || menuVersion || menuDishes || stockPeriod ? 'GET, PATCH' : productEdit ? 'PATCH, DELETE' : confirmation || productLink || productStatus || importedCompletion || lossReview || lossBatch || dishVersions || menuPublication ? 'POST' : route === 'produtos' || route === 'entradas' || route === 'pratos' || lossRegistration || menu ? 'GET, POST' : 'GET';
-  if (!allow.split(', ').includes(request.method)) return methodDenied(allow, request.method === 'HEAD');
+  const allowed = inventory ? 'POST' : allow;
+  if (!allowed.split(', ').includes(request.method)) return methodDenied(allowed, request.method === 'HEAD');
   const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
   if (!token) throw new ApiError(401, 'UNAUTHORIZED', 'Informe uma sessão válida.');
   if (!isStockId(unit) || (productEdit && !isStockId(productEdit[1])) || (productLink && !isStockId(productLink[1])) || (productStatus && !isStockId(productStatus[1])) || (confirmation && !isStockId(confirmation[1]))) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
@@ -106,6 +109,15 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
     if (!isMenuPublicationInput(input)) invalid();
     if (!session.repository.publishMenu) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Publicação indisponível.');
     return reply(await session.repository.publishMenu(unit, menuPublication, input));
+  }
+  if (inventory) {
+    const body = await readJson(request);
+    if (!isRecord(body)) invalid();
+    const { chave: key, ...input } = body;
+    if (new URL(request.url).search || typeof key !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)
+      || !isInventoryOpeningInput(input)) invalid();
+    if (!session.repository.openInventory) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Abertura de inventário indisponível.');
+    return reply(await session.repository.openInventory(unit, key, input), 201);
   }
   if (stockPeriod) {
     const query = new URL(request.url).searchParams;

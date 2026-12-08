@@ -10,6 +10,7 @@ import { isStockLossReport } from '@erp/contracts';
 import { isMenuCategoryMargin, isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuForecast, isMenuForecastDetail, isMenuForecastWithMargins, isMenuForecastWithStock, isMenuGrade, isMenuMealDishes, isMenuPublication, isPublishedMenuPage } from '@erp/contracts';
 import { isDishIngredients, isDishRecipe, isDishSearchPage } from '@erp/contracts';
 import { isStockPeriod } from '@erp/contracts';
+import { isInventoryOpened } from '@erp/contracts';
 
 function unavailable(): never { throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Serviço de estoque indisponível.'); }
 function catalogProduct(value: unknown): CatalogProduct {
@@ -315,6 +316,12 @@ export function createSupabaseStockSession(env: StockRuntimeEnv, token: string, 
       async importedProducts(unit,query){const result=await operation(unit,'listar',query,'produto_importado_operacao');if(!isImportedProducts(result))unavailable();return result;},
       async completeImportedProduct(unit,id,input){const result=await operation(unit,'concluir',{id,produto:input},'produto_importado_operacao');return{produto:product(result.produto)};},
       async context(unit) { return context(await operation(unit, 'contexto', {})); },
+      async openInventory(unit, key, input) {
+        const result = await client.schema('erp').rpc('inventario_abrir', { p_unidade: unit, p_chave: key, p_dados: input });
+        translate(result.error, result.status);
+        if (!isInventoryOpened(result.data)) unavailable();
+        return result.data;
+      },
       async availableProducts(unit, query) {
         const result = await operation(unit, 'disponiveis', query, 'catalogo_unidade');
         if (!Array.isArray(result.produtos) || result.produtos.length > 50 || !Number.isSafeInteger(result.total) || (result.total as number) < 0) unavailable();

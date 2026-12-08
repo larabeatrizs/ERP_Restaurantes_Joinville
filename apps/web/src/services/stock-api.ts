@@ -1,4 +1,6 @@
 import { isRecord, isPositiveBigint, isStockLotTrace, isStockMealTrace, isWithdrawalAllocation, isWithdrawalMeals } from '@erp/contracts';
+import { isInventoryOpened } from '@erp/contracts';
+import type { InventoryOpened, InventoryOpeningInput } from '@erp/contracts';
 import type { WithdrawalAllocationInput } from '@erp/contracts';
 import { isStockPeriod } from '@erp/contracts';
 import type { StockPeriodChange } from '@erp/contracts';
@@ -274,6 +276,12 @@ export class StockApi {
     if (!['medidas', 'categorias', 'fornecedores', 'locais'].every(key => Array.isArray(data[key])) || !isRecord(data.capacidades)
       || !['produto_escrever', 'recebimento_escrever', 'divergencia_aprovar'].every(key => typeof (data.capacidades as Record<string, unknown>)[key] === 'boolean')) throw new RequestError(503);
     return data as unknown as StockContext;
+  }
+
+  async openInventory(unit: string, key: string, input: InventoryOpeningInput): Promise<InventoryOpened> {
+    const data = await this.request(unit, '/estoque/inventarios', { ...input, chave: key });
+    if (!isInventoryOpened(data)) throw new RequestError(503);
+    return data;
   }
 
   async products(unit: string, query = '', status = 'ATIVO', offset = 0): Promise<ProductList> {

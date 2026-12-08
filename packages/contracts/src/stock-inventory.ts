@@ -12,6 +12,12 @@ export interface InventoryOpeningInput {
   contagem_cega: boolean;
 }
 
+export interface InventoryOpened { inventario_id: string }
+
+export function isInventoryOpened(value: unknown): value is InventoryOpened {
+  return isRecord(value) && hasExactFields(value, ['inventario_id']) && isStockId(value.inventario_id);
+}
+
 export interface InventoryCountInput {
   revisao: string;
   lote_id: string;
