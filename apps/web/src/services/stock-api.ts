@@ -1,6 +1,6 @@
 import { isRecord, isPositiveBigint, isStockLotTrace, isStockMealTrace, isWithdrawalAllocation, isWithdrawalMeals } from '@erp/contracts';
-import { isInventoryOpened } from '@erp/contracts';
-import type { InventoryOpened, InventoryOpeningInput } from '@erp/contracts';
+import { isInventoryCounted, isInventoryDetail, isInventoryList, isInventoryOpened } from '@erp/contracts';
+import type { InventoryCountInput, InventoryCounted, InventoryDetail, InventoryList, InventoryOpened, InventoryOpeningInput } from '@erp/contracts';
 import type { WithdrawalAllocationInput } from '@erp/contracts';
 import { isStockPeriod } from '@erp/contracts';
 import type { StockPeriodChange } from '@erp/contracts';
@@ -281,6 +281,23 @@ export class StockApi {
   async openInventory(unit: string, key: string, input: InventoryOpeningInput): Promise<InventoryOpened> {
     const data = await this.request(unit, '/estoque/inventarios', { ...input, chave: key });
     if (!isInventoryOpened(data)) throw new RequestError(503);
+    return data;
+  }
+  async inventoryList(unit: string, offset: number): Promise<InventoryList> {
+    const data = await this.request(unit, `/estoque/inventarios?offset=${offset}`);
+    if (!isInventoryList(data)) throw new RequestError(503);
+    return data;
+  }
+  async inventoryDetail(unit: string, id: string, offset: number): Promise<InventoryDetail> {
+    if (!isPositiveBigint(id)) throw new RequestError(400);
+    const data = await this.request(unit, `/estoque/inventarios/${id}?offset=${offset}`);
+    if (!isInventoryDetail(data) || data.inventario_id !== id) throw new RequestError(503);
+    return data;
+  }
+  async countInventory(unit: string, id: string, input: InventoryCountInput): Promise<InventoryCounted> {
+    if (!isPositiveBigint(id)) throw new RequestError(400);
+    const data = await this.request(unit, `/estoque/inventarios/${id}/contagens`, input);
+    if (!isInventoryCounted(data) || data.inventario_id !== id) throw new RequestError(503);
     return data;
   }
 

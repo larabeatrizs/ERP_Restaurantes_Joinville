@@ -154,6 +154,13 @@ function fixture(options: { authError?: Error; repositoryError?: Error } = {}) {
       collect('countInventory', unit, id, input);
       return { inventario_id: id, revisao: '2' };
     },
+    async readInventory(unit, id, offset) {
+      collect('readInventory', unit, id, offset);
+      return id === null ? { inventarios: [], mais: false } : {
+        inventario_id: id, data_corte: '2026-12-08', escopo: 'GERAL', contagem_cega: true,
+        revisao: '1', pode_contar: true, itens: [], mais: false,
+      };
+    },
     async products(unit, query) { collect('products', unit, query); return { produtos: [product], total: 1 }; },
     async availableProducts(unit, query) { collect('availableProducts', unit, query); return { produtos: [product], total: 1 }; },
     async linkProduct(unit, id, value) { collect('linkProduct', unit, id, value); return { produto: product }; },
@@ -228,6 +235,19 @@ test('RF-016 envia contagem exata e recebe somente o identificador e a revisão'
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { inventario_id: product.id, revisao: '2' });
   assert.deepEqual(calls, [{ name: 'countInventory', args: ['1', product.id, count] }]);
+});
+
+test('RF-016 consulta inventários e posições com paginação validada', async () => {
+  const { app, calls } = fixture();
+  const path = '/estoque/inventarios';
+  assert.equal((await app.fetch(request(path + '?offset=0&offset=25'))).status, 422);
+  assert.equal((await app.fetch(request(path + '/0'))).status, 400);
+  assert.equal((await app.fetch(request(path + '?offset=25'))).status, 200);
+  assert.equal((await app.fetch(request(path + '/' + product.id + '?offset=50'))).status, 200);
+  assert.deepEqual(calls, [
+    { name: 'readInventory', args: ['1', null, 25] },
+    { name: 'readInventory', args: ['1', product.id, 50] },
+  ]);
 });
 
 test('RF-005 cria versão seguinte sem aceitar alterações na identidade do prato', async () => {

@@ -10,7 +10,7 @@ import { isStockLossReport } from '@erp/contracts';
 import { isMenuCategoryMargin, isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuForecast, isMenuForecastDetail, isMenuForecastWithMargins, isMenuForecastWithStock, isMenuGrade, isMenuMealDishes, isMenuPublication, isPublishedMenuPage } from '@erp/contracts';
 import { isDishIngredients, isDishRecipe, isDishSearchPage } from '@erp/contracts';
 import { isStockPeriod } from '@erp/contracts';
-import { isInventoryCounted, isInventoryOpened } from '@erp/contracts';
+import { isInventoryCounted, isInventoryDetail, isInventoryList, isInventoryOpened } from '@erp/contracts';
 
 function unavailable(): never { throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Serviço de estoque indisponível.'); }
 function catalogProduct(value: unknown): CatalogProduct {
@@ -329,6 +329,13 @@ export function createSupabaseStockSession(env: StockRuntimeEnv, token: string, 
         translate(result.error, result.status);
         if (!isInventoryCounted(result.data) || result.data.inventario_id !== id) unavailable();
         return result.data;
+      },
+      async readInventory(unit, id, offset) {
+        const result = await client.schema('erp').rpc('inventario_consultar', { p_unidade: unit, p_inventario: id, p_offset: offset });
+        translate(result.error, result.status);
+        if (id === null && isInventoryList(result.data)) return result.data;
+        if (id !== null && isInventoryDetail(result.data) && result.data.inventario_id === id) return result.data;
+        return unavailable();
       },
       async availableProducts(unit, query) {
         const result = await operation(unit, 'disponiveis', query, 'catalogo_unidade');

@@ -26,6 +26,7 @@ import { StockLedgerPanel } from './StockLedgerPanel.tsx';
 import { StockPeriodPanel } from './StockPeriodPanel.tsx';
 import { InventoryDifferenceDialog } from './InventoryDifferenceDialog.tsx';
 import { InventoryOpeningDialog } from './InventoryOpeningDialog.tsx';
+import { InventoryCountDialog } from './InventoryCountDialog.tsx';
 const CategoryPanel = lazy(() => import('./CategoryPanel.tsx').then(module => ({ default: module.CategoryPanel })));
 const MeasurePanel = lazy(() => import('./MeasurePanel.tsx').then(module => ({ default: module.MeasurePanel })));
 const SupplierPanel = lazy(() => import('./SupplierPanel.tsx').then(module => ({ default: module.SupplierPanel })));
@@ -128,6 +129,7 @@ function Balances({ api, unit, unitName, userName, context, onBusy, canConsolida
   const [ledgerProduct, setLedgerProduct] = useState<StockBalance>();
   const [inventoryPosition, setInventoryPosition] = useState<StockBalance>();
   const [openingInventory, setOpeningInventory] = useState(false);
+  const [readingInventories, setReadingInventories] = useState(false);
   const [openedInventory, setOpenedInventory] = useState<string>();
   const [report, setReport] = useState<ConsultationReport>();
   const [rows, setRows] = useState<StockBalance[]>([]);
@@ -238,10 +240,12 @@ function Balances({ api, unit, unitName, userName, context, onBusy, canConsolida
     {inventoryPosition && <InventoryDifferenceDialog position={inventoryPosition} onClose={() => setInventoryPosition(undefined)} />}
     {openingInventory && <InventoryOpeningDialog api={api} unit={unit} context={context} onBusy={onBusy}
       onClose={() => setOpeningInventory(false)} onOpened={id => { setOpenedInventory(id); setOpeningInventory(false); }} />}
+    {readingInventories && <InventoryCountDialog api={api} unit={unit} onClose={() => setReadingInventories(false)} />}
     {openedInventory && <p role="status" className="notice">Inventário #{openedInventory} aberto.</p>}
     <div className="filters"><label className="field">Pesquisar saldos<input value={query} maxLength={200} placeholder="Produto, lote ou local" disabled={loading} onChange={event => setQuery(event.target.value)} /></label><button disabled={loading || !!error || !filtered.length} onClick={exportCsv}>Exportar saldos em CSV</button><button disabled={loading || !!error} onClick={() => setReport(balanceReport(filtered, unitName, query))}>Relatório de saldos</button></div>
     <div className="actions">
       <button type="button" onClick={() => { setOpenedInventory(undefined); setOpeningInventory(true); }}>Abrir inventário</button>
+      <button type="button" onClick={() => setReadingInventories(true)}>Consultar inventários</button>
       <button disabled={loading || !!error || !!consultation} onClick={() => void openConsultation('valor')}>{consultation === 'valor' ? 'Consultando valor…' : 'Consultar valor imobilizado'}</button>
       <button disabled={!!consultation} onClick={() => void openConsultation('validade')}>{consultation === 'validade' ? 'Consultando vencimentos…' : 'Consultar vencimentos'}</button>
       <button disabled={!!consultation} onClick={() => void openConsultation('minimo')}>{consultation === 'minimo' ? 'Consultando mínimo…' : 'Consultar estoque mínimo'}</button>
