@@ -503,6 +503,38 @@ test('RF-016 consulta inventário cego e registra uma contagem de zero', async (
   await expect(dialog.getByRole('cell', { name: '0 kg' })).toBeVisible();
 });
 
+test('RF-016 gestor revisa divergência e confirma a aprovação', async ({ page }) => {
+  await setup(page);
+  const summary = { inventario_id: '91', data_corte: '2026-12-09', escopo: 'GERAL', contagem_cega: true };
+  const item = { lote_id: '20', camara_id: '14', produto: 'Arroz', lote: 'L-TESTE', camara: 'Seco',
+    medida: 'kg', referencia: '20.000000', contagem: '18.000000', valor_unitario_referencia: '4.000000' };
+  const writes = [];
+  await page.route('**/estoque/inventarios**', route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('/aprovar')) {
+      writes.push(request.postDataJSON());
+      return route.fulfill({ json: { inventario_id: '91', revisao: '3' } });
+    }
+    if (path.endsWith('/91')) return route.fulfill({ json: { ...summary, revisao: writes.length ? '3' : '2',
+      encerrado: writes.length > 0, pode_aprovar: writes.length === 0, pode_contar: false,
+      pendentes: 0, itens: [item], mais: false } });
+    return route.fulfill({ json: { inventarios: [summary], mais: false } });
+  });
+  await navigate(page, 'Saldo');
+  await page.getByRole('button', { name: 'Consultar inventários' }).click();
+  await page.getByRole('button', { name: 'Abrir inventário #91' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Inventário #91' });
+  await expect(dialog.getByRole('cell', { name: '-2 kg', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('cell', { name: 'R$ -8,00', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Aprovar inventário' }).click();
+  expect(writes).toHaveLength(0);
+  await dialog.getByRole('button', { name: 'Confirmar aprovação' }).click();
+  await expect(dialog.getByText('Inventário aprovado e encerrado.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Aprovar inventário' })).toHaveCount(0);
+  expect(writes).toEqual([{ revisao: '2' }]);
+});
+
 test('RF-016 simula divergência por lote e local usando a contagem digitada', async ({ page }) => {
   await setup(page, { balances: [{ produto_id: productId, produto: 'Arroz branco', unidade_medida: 'kg',
     lote_id: '20', lote: 'L-TESTE', validade: null, camara_id: '14', local: 'Seco', quantidade: '20', valor_unitario: '4' }] });

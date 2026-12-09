@@ -154,6 +154,10 @@ function fixture(options: { authError?: Error; repositoryError?: Error } = {}) {
       collect('countInventory', unit, id, input);
       return { inventario_id: id, revisao: '2' };
     },
+    async approveInventory(unit, id, revision) {
+      collect('approveInventory', unit, id, revision);
+      return { inventario_id: id, revisao: '2' };
+    },
     async readInventory(unit, id, offset) {
       collect('readInventory', unit, id, offset);
       return id === null ? { inventarios: [], mais: false } : {
@@ -252,6 +256,17 @@ test('RF-016 consulta inventários e posições com paginação validada', async
     { name: 'readInventory', args: ['1', null, 25] },
     { name: 'readInventory', args: ['1', product.id, 50] },
   ]);
+});
+
+test('RF-016 exige a revisão do inventário para aprovar pela API', async () => {
+  const { app, calls } = fixture();
+  const path = '/estoque/inventarios/' + product.id + '/aprovar';
+  assert.equal((await app.fetch(request(path, 'POST', { revisao: 1 }))).status, 422);
+  assert.equal((await app.fetch(request(path, 'POST', { revisao: '1', quantidade: '18' }))).status, 422);
+  const response = await app.fetch(request(path, 'POST', { revisao: '1' }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { inventario_id: product.id, revisao: '2' });
+  assert.deepEqual(calls, [{ name: 'approveInventory', args: ['1', product.id, '1'] }]);
 });
 
 test('RF-005 cria versão seguinte sem aceitar alterações na identidade do prato', async () => {
