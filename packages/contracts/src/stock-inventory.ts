@@ -24,6 +24,12 @@ export interface InventoryCountInput {
   camara_id: string;
   quantidade: string;
 }
+export type InventoryRefreshInput = Omit<InventoryCountInput, 'quantidade'> & { acao: 'atualizar_referencia' };
+
+export function isInventoryRefreshInput(value: unknown): value is InventoryRefreshInput {
+  return isRecord(value) && hasExactFields(value, ['revisao', 'lote_id', 'camara_id', 'acao'])
+    && value.acao === 'atualizar_referencia' && isStockId(value.revisao) && isStockId(value.lote_id) && isStockId(value.camara_id);
+}
 
 export interface InventoryCounted extends InventoryOpened { revisao: string }
 

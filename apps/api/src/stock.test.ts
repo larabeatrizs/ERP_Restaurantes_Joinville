@@ -234,7 +234,11 @@ test('RF-016 envia contagem exata e recebe somente o identificador e a revisão'
   const response = await app.fetch(request(path, 'POST', count));
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { inventario_id: product.id, revisao: '2' });
-  assert.deepEqual(calls, [{ name: 'countInventory', args: ['1', product.id, count] }]);
+  const refresh = { revisao: '2', lote_id: product.id, camara_id: '1', acao: 'atualizar_referencia' };
+  assert.equal((await app.fetch(request(path, 'PATCH', { ...refresh, quantidade: '0' }))).status, 422);
+  assert.equal((await app.fetch(request(path, 'POST', refresh))).status, 422);
+  assert.equal((await app.fetch(request(path, 'PATCH', refresh))).status, 200);
+  assert.deepEqual(calls, [count, refresh].map(input => ({ name: 'countInventory', args: ['1', product.id, input] })));
 });
 
 test('RF-016 consulta inventários e posições com paginação validada', async () => {

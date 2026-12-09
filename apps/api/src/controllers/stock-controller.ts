@@ -1,5 +1,5 @@
 import { readJson } from './read-json.ts';
-import { isInventoryCountInput, isInventoryOpeningInput } from '@erp/contracts';
+import { isInventoryCountInput, isInventoryOpeningInput, isInventoryRefreshInput } from '@erp/contracts';
 import { isStockLossReportQuery } from '@erp/contracts';
 import { isStockPeriodChange, isStockPeriodMonth } from '@erp/contracts';
 import { isMenuCategoryMarginInput, isMenuDishChange, isMenuDraft, isMenuEstimateChanges, isMenuMeal, isMenuPeriod, isMenuPublicationInput } from '@erp/contracts';
@@ -68,7 +68,7 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   const dish = /^pratos\/([^/]+)$/.exec(route)?.[1];
   const dishVersions = /^pratos\/([^/]+)\/versoes$/.exec(route)?.[1];
   const allow = menuMargin || menuVersion || menuDishes || stockPeriod ? 'GET, PATCH' : productEdit ? 'PATCH, DELETE' : confirmation || productLink || productStatus || importedCompletion || lossReview || lossBatch || dishVersions || menuPublication ? 'POST' : route === 'produtos' || route === 'entradas' || route === 'pratos' || lossRegistration || menu ? 'GET, POST' : 'GET';
-  const allowed = inventory ? 'GET, POST' : inventoryCount ? 'POST' : allow;
+  const allowed = inventory ? 'GET, POST' : inventoryCount ? 'POST, PATCH' : allow;
   if (!allowed.split(', ').includes(request.method)) return methodDenied(allowed, request.method === 'HEAD');
   const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
   if (!token) throw new ApiError(401, 'UNAUTHORIZED', 'Informe uma sessão válida.');
@@ -124,9 +124,12 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   if (inventoryCount) {
     if (!isStockId(inventoryCount)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
     const input = await readJson(request);
-    if (new URL(request.url).search || !isInventoryCountInput(input)) invalid();
+    if (new URL(request.url).search) invalid();
+    const payload = request.method === 'PATCH'
+      ? (isInventoryRefreshInput(input) ? input : invalid())
+      : (isInventoryCountInput(input) ? input : invalid());
     if (!session.repository.countInventory) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Contagem de inventário indisponível.');
-    return reply(await session.repository.countInventory(unit, inventoryCount, input));
+    return reply(await session.repository.countInventory(unit, inventoryCount, payload));
   }
   if (inventory) {
     const body = await readJson(request);

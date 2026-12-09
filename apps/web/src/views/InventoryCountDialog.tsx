@@ -20,6 +20,7 @@ export function InventoryCountDialog({ api, unit, onClose }: { api: StockApi; un
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [needsReference, setNeedsReference] = useState(false);
 
   useEffect(() => {
     const node = dialog.current;
@@ -50,7 +51,7 @@ export function InventoryCountDialog({ api, unit, onClose }: { api: StockApi; un
   }
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!detail || !selected || saving) return;
+    if (!detail || !selected || saving || needsReference) return;
     const normalized = quantity.trim().replace(',', '.');
     if (!isStockDecimal(normalized)) {
       setError('Informe uma quantidade não negativa com até seis casas decimais.');
@@ -68,7 +69,26 @@ export function InventoryCountDialog({ api, unit, onClose }: { api: StockApi; un
         refresh();
         setError(status === 412 ? 'O inventário mudou. Confira a contagem registrada antes de salvar novamente.'
           : 'Envio sem confirmação. Confira a contagem registrada antes de salvar novamente.');
-      } else setError(status === 409 ? 'A posição precisa de nova referência e recontagem.' : 'A contagem foi recusada.');
+      } else if (status === 409) {
+        setNeedsReference(true);
+        setError('A posição mudou. Atualize a referência e faça uma nova contagem física.');
+      } else setError('A contagem foi recusada.');
+    } finally { setSaving(false); }
+  }
+
+  async function updateReference() {
+    if (!detail || !selected || saving) return;
+    setSaving(true); setError(''); setNotice('');
+    try {
+      await api.countInventory(unit, detail.inventario_id, {
+        revisao: detail.revisao, lote_id: selected.lote_id, camara_id: selected.camara_id, acao: 'atualizar_referencia',
+      });
+      setQuantity(''); setNeedsReference(false); refresh();
+      setNotice('Referência atualizada. Faça uma nova contagem física.');
+    } catch (reason) {
+      const status = reason instanceof RequestError ? reason.status : 503;
+      if (status === 412 || status >= 500) refresh();
+      setError('Não foi possível confirmar a atualização da referência. Confira a posição e tente novamente.');
     } finally { setSaving(false); }
   }
 
@@ -92,7 +112,7 @@ export function InventoryCountDialog({ api, unit, onClose }: { api: StockApi; un
             <td>{row.contagem === null ? 'Pendente' : `${decimalLabel(row.contagem)} ${row.medida}`}</td>
             {detail.pode_contar && <td><button type="button" disabled={!!selected} onClick={() => {
               setSelected(row); setQuantity(row.contagem?.replace('.', ',') ?? '');
-              setError(''); setNotice('');
+              setError(''); setNotice(''); setNeedsReference(false);
             }}>Contar <span className="sr-only">{row.produto}, lote {row.lote}, {row.camara}</span></button></td>}
           </tr>)}</tbody></table>
       </div> : <p>Nenhuma posição nesta página.</p>}
@@ -100,12 +120,14 @@ export function InventoryCountDialog({ api, unit, onClose }: { api: StockApi; un
     {detail && selected && <form onSubmit={event => void save(event)}>
       <p>{selected.produto} · {selected.lote} · {selected.camara}</p>
       <label className="field">Quantidade contada ({selected.medida})
-        <input autoFocus inputMode="decimal" maxLength={19} required value={quantity} disabled={saving}
+        <input autoFocus inputMode="decimal" maxLength={19} required value={quantity} disabled={saving || needsReference}
           onChange={event => setQuantity(event.target.value)} />
       </label>
       <div className="actions">
         <button type="button" disabled={saving} onClick={() => { setSelected(undefined); setError(''); }}>Cancelar contagem</button>
-        <button className="primary" disabled={saving}>{saving ? 'Salvando…' : 'Salvar contagem'}</button>
+        {needsReference ? <button type="button" className="primary" disabled={saving} onClick={() => void updateReference()}>
+          {saving ? 'Atualizando…' : 'Atualizar referência'}
+        </button> : <button className="primary" disabled={saving}>{saving ? 'Salvando…' : 'Salvar contagem'}</button>}
       </div>
     </form>}
     <div className="actions footer-actions">
