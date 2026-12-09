@@ -78,6 +78,10 @@ test('RF-010 exibe a previsão publicada e limpa a consulta ao mudar de unidade'
   const pdf = await page.pdf({ format: 'A4' });
   expect(pdf.subarray(0, 4).toString()).toBe('%PDF');
   await report.getByRole('button', { name: 'Fechar relatório' }).click();
+  await page.getByRole('button', { name: 'Déficit para compras' }).click();
+  const purchase = page.getByRole('dialog', { name: 'Relatório de déficit para compras' });
+  await expect(purchase.getByRole('cell', { name: '2,0625', exact: true })).toBeVisible();
+  await purchase.getByRole('button', { name: 'Fechar relatório' }).click();
   const summaryDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exportar previsão em CSV' }).click();
   const summaryCsv = await readFile(await (await summaryDownload).path(), 'utf8');

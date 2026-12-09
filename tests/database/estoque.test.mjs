@@ -1033,6 +1033,31 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   assert.equal((await db.query("select count(*)::int as total from erp.auditoria_estoque where acao='cardapio_publicar'")).rows[0].total, 1);
   assert.equal((await db.query("select count(*)::int as total from erp.auditoria_estoque where acao='requisicao_conciliar'")).rows[0].total, 2);
   assert.equal((await db.query('select count(*)::int as total from erp.movimento_estoque where requisicao_item_id=$1', [item])).rows[0].total, 1);
+  await become(1);
+  const newStock = await confirm((await receive(food.id, { numero_nf: 'NF-INVENTARIO-002' })).id, 992);
+  await db.exec('reset role');
+  const countedLot = (await db.query(`select l.id::text from erp.lote l join erp.entrada_item i on i.id=l.entrada_item_id
+    where i.entrada_id=$1`, [newStock.id])).rows[0].id;
+  await become(7);
+  assert.equal((await db.query(balanceQuery(1))).rows[0].resultado.insumos[0].saldo_atual, '40.000000');
+  await become(4);
+  const opened = (await db.query(`select erp.inventario_abrir(1,$1,jsonb_build_object(
+    'data_corte',(clock_timestamp() at time zone 'America/Sao_Paulo')::date::text,
+    'escopo',jsonb_build_object('tipo','CAMARA','camara_id','1'),'contagem_cega',false)) as resultado`, [key(991)]))
+    .rows[0].resultado;
+  await become(1);
+  const positions = (await db.query('select erp.inventario_consultar(1,$1,0) as resultado', [opened.inventario_id])).rows[0].resultado.itens;
+  assert.equal(positions.find(position => position.lote_id === countedLot)?.referencia, '20.000000');
+  for (const [index, position] of positions.entries()) {
+    await db.query('select erp.inventario_contar(1,$1,$2::jsonb)', [opened.inventario_id, JSON.stringify({
+      revisao: String(index + 1), lote_id: position.lote_id, camara_id: position.camara_id,
+      quantidade: position.lote_id === countedLot ? '18' : position.referencia,
+    })]);
+  }
+  await become(4);
+  await db.query('select erp.inventario_aprovar(1,$1,$2)', [opened.inventario_id, positions.length + 1]);
+  await become(7);
+  assert.equal((await db.query(balanceQuery(1))).rows[0].resultado.insumos[0].saldo_atual, '38.000000');
 }));
 
 test('RF-007 configura motivos e substituto com revisão, segregação e trilha', async () => actor(1, async () => {
