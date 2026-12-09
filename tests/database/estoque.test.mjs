@@ -109,6 +109,19 @@ test('RF-016 abre inventário, registra zero e protege a referência contra movi
   await db.exec('reset role');
   assert.equal((await db.query('select quantidade_contada::text as q from erp.inventario_item')).rows[0].q, '0.000000');
   assert.equal((await db.query("select count(*)::int n from erp.auditoria_estoque where acao='inventario_contar'")).rows[0].n, 1);
+  await become(1);
+  const refresh = { revisao: '2', lote_id: lote, camara_id: '1', acao: 'atualizar_referencia' };
+  assert.deepEqual((await db.query(contar(refresh))).rows[0].resultado, { ...opened, revisao: '3' });
+  await sqlRejects(contar(refresh), 'PT412');
+  assert.deepEqual((await db.query(contar({ ...refresh, revisao: '3' }))).rows[0].resultado, { ...opened, revisao: '3' });
+  const pending = (await read(1, opened.inventario_id)).itens[0];
+  assert.equal(pending.contagem, null);
+  assert.equal(pending.referencia, null);
+  assert.deepEqual((await db.query(contar({ ...count, revisao: '3', quantidade: '14.5' }))).rows[0].resultado, { ...opened, revisao: '4' });
+  assert.equal((await rpc('saldos')).saldos[0].quantidade, '15.000000');
+  await db.exec('reset role');
+  assert.equal((await db.query('select quantidade_referencia::text as q from erp.inventario_item')).rows[0].q, '15.000000');
+  assert.equal((await db.query("select count(*)::int n from erp.auditoria_estoque where acao='inventario_atualizar_referencia'")).rows[0].n, 1);
 }));
 
 test('RF-016 mantém abertura e contagem isoladas por unidade e distingue zero de pendência', async () => actor(1, async () => {
