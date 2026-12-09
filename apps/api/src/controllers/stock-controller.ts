@@ -65,10 +65,11 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   const inventory = route === 'estoque/inventarios';
   const inventoryDetail = /^estoque\/inventarios\/([^/]+)$/.exec(route)?.[1];
   const inventoryCount = /^estoque\/inventarios\/([^/]+)\/contagens$/.exec(route)?.[1];
+  const inventoryApproval = /^estoque\/inventarios\/([^/]+)\/aprovar$/.exec(route)?.[1];
   const dish = /^pratos\/([^/]+)$/.exec(route)?.[1];
   const dishVersions = /^pratos\/([^/]+)\/versoes$/.exec(route)?.[1];
   const allow = menuMargin || menuVersion || menuDishes || stockPeriod ? 'GET, PATCH' : productEdit ? 'PATCH, DELETE' : confirmation || productLink || productStatus || importedCompletion || lossReview || lossBatch || dishVersions || menuPublication ? 'POST' : route === 'produtos' || route === 'entradas' || route === 'pratos' || lossRegistration || menu ? 'GET, POST' : 'GET';
-  const allowed = inventory ? 'GET, POST' : inventoryCount ? 'POST, PATCH' : allow;
+  const allowed = inventory ? 'GET, POST' : inventoryCount ? 'POST, PATCH' : inventoryApproval ? 'POST' : allow;
   if (!allowed.split(', ').includes(request.method)) return methodDenied(allowed, request.method === 'HEAD');
   const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
   if (!token) throw new ApiError(401, 'UNAUTHORIZED', 'Informe uma sessão válida.');
@@ -120,6 +121,13 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
       || Number(offset) > 2147483647) invalid();
     if (!session.repository.readInventory) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Consulta de inventário indisponível.');
     return reply(await session.repository.readInventory(unit, inventoryDetail ?? null, Number(offset)));
+  }
+  if (inventoryApproval) {
+    if (!isStockId(inventoryApproval)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
+    const input = await readJson(request);
+    if (new URL(request.url).search || !isRecord(input) || !hasExactFields(input, ['revisao']) || !isStockId(input.revisao)) invalid();
+    if (!session.repository.approveInventory) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Aprovação de inventário indisponível.');
+    return reply(await session.repository.approveInventory(unit, inventoryApproval, input.revisao));
   }
   if (inventoryCount) {
     if (!isStockId(inventoryCount)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');

@@ -97,6 +97,7 @@ test('RF-016 abre inventário, registra zero e protege a referência contra movi
   const blind = await read(1, opened.inventario_id);
   assert.equal(blind.pode_contar, true);
   assert.equal(blind.itens[0].referencia, null);
+  assert.equal(blind.itens[0].valor_unitario_referencia, null);
   assert.equal(blind.itens[0].contagem, null);
   assert.deepEqual((await read(1, opened.inventario_id, 50)).itens, []);
   await sqlRejects(`select erp.inventario_consultar(2,${opened.inventario_id},0)`, 'PT404');
@@ -130,11 +131,18 @@ test('RF-016 abre inventário, registra zero e protege a referência contra movi
   await sqlRejects(approve(4), 'PT403');
   await become(4);
   await sqlRejects(approve(3), 'PT412');
+  const review = await read(1, opened.inventario_id);
+  assert.equal(review.pode_aprovar, true);
+  assert.equal(review.pendentes, 0);
+  assert.equal(review.itens[0].referencia, '15.000000');
+  assert.equal(review.itens[0].valor_unitario_referencia, '2.750000');
   assert.deepEqual((await db.query(approve(4))).rows[0].resultado, { ...opened, revisao: '5' });
   await sqlRejects(approve(4), 'PT409');
   assert.equal((await rpc('saldos')).saldos[0].quantidade, '14.500000');
   await become(1);
-  assert.equal((await read(1, opened.inventario_id)).pode_contar, false);
+  const closed = await read(1, opened.inventario_id);
+  assert.equal(closed.pode_contar, false);
+  assert.equal(closed.encerrado, true);
   await sqlRejects(contar({ ...count, revisao: '5' }), 'PT404');
   const ledger = (await db.query("select erp.estoque_extrato(1,'listar',jsonb_build_object('produto_id',$1::text,'tipo','INVENTARIO')) as resultado", [p.id])).rows[0].resultado;
   assert.deepEqual(ledger.itens.map(row => [row.tipo, row.quantidade]), [['INVENTARIO', '-0.500000']]);

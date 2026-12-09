@@ -337,6 +337,14 @@ export function createSupabaseStockSession(env: StockRuntimeEnv, token: string, 
         if (id !== null && isInventoryDetail(result.data) && result.data.inventario_id === id) return result.data;
         return unavailable();
       },
+      async approveInventory(unit, id, revision) {
+        const result = await client.schema('erp').rpc('inventario_aprovar', { p_unidade: unit, p_inventario: id, p_revisao: revision });
+        if (result.error?.code === 'PT412') throw new ApiError(412, 'PRECONDITION_FAILED', 'Inventário desatualizado. Revise os dados novamente.');
+        if (result.error?.code === 'PT409') throw new ApiError(409, 'STOCK_CONFLICT', 'Confira se há contagens pendentes ou posições que exigem recontagem.');
+        translate(result.error, result.status);
+        if (!isInventoryCounted(result.data) || result.data.inventario_id !== id) unavailable();
+        return result.data;
+      },
       async availableProducts(unit, query) {
         const result = await operation(unit, 'disponiveis', query, 'catalogo_unidade');
         if (!Array.isArray(result.produtos) || result.produtos.length > 50 || !Number.isSafeInteger(result.total) || (result.total as number) < 0) unavailable();

@@ -40,9 +40,11 @@ export interface InventoryList { inventarios: InventorySummary[]; mais: boolean 
 export interface InventoryPosition {
   lote_id: string; camara_id: string; lote: string; produto: string; camara: string; medida: string;
   contagem: string | null; referencia: string | null;
+  valor_unitario_referencia?: string | null;
 }
 export interface InventoryDetail extends InventorySummary, InventoryCounted {
   pode_contar: boolean; itens: InventoryPosition[]; mais: boolean;
+  encerrado?: boolean; pode_aprovar?: boolean; pendentes?: number | null;
 }
 
 const summaryFields = ['inventario_id', 'data_corte', 'escopo', 'contagem_cega'];
@@ -56,15 +58,19 @@ export function isInventoryList(value: unknown): value is InventoryList {
     && value.inventarios.every(row => isRecord(row) && hasExactFields(row, summaryFields) && inventorySummary(row));
 }
 export function isInventoryDetail(value: unknown): value is InventoryDetail {
-  return isRecord(value) && hasExactFields(value, [...summaryFields, 'revisao', 'pode_contar', 'itens', 'mais'])
+  return isRecord(value) && hasExactFields(value, [...summaryFields, 'revisao', 'pode_contar', 'itens', 'mais'], ['encerrado', 'pode_aprovar', 'pendentes'])
     && inventorySummary(value) && isStockId(value.revisao) && typeof value.pode_contar === 'boolean'
+    && (value.encerrado === undefined || typeof value.encerrado === 'boolean')
+    && (value.pode_aprovar === undefined || typeof value.pode_aprovar === 'boolean')
+    && (value.pendentes == null || (typeof value.pendentes === 'number' && Number.isSafeInteger(value.pendentes) && value.pendentes >= 0))
     && typeof value.mais === 'boolean' && Array.isArray(value.itens) && value.itens.length <= 50
     && value.itens.every(row => isRecord(row)
-      && hasExactFields(row, ['lote_id', 'camara_id', 'lote', 'produto', 'camara', 'medida', 'contagem', 'referencia'])
+      && hasExactFields(row, ['lote_id', 'camara_id', 'lote', 'produto', 'camara', 'medida', 'contagem', 'referencia'], ['valor_unitario_referencia'])
       && isStockId(row.lote_id) && isStockId(row.camara_id)
       && isText(row.lote, 100) && isText(row.produto, 200) && isText(row.camara, 200) && isText(row.medida, 100)
       && (row.contagem === null || isStockDecimal(row.contagem))
-      && (value.contagem_cega ? row.referencia === null : isStockDecimal(row.referencia)));
+      && (value.contagem_cega && value.pendentes == null ? row.referencia === null : isStockDecimal(row.referencia))
+      && (value.pendentes == null ? row.valor_unitario_referencia == null : isStockDecimal(row.valor_unitario_referencia)));
 }
 
 export function isInventoryCounted(value: unknown): value is InventoryCounted {

@@ -300,6 +300,12 @@ export class StockApi {
     if (!isInventoryCounted(data) || data.inventario_id !== id) throw new RequestError(503);
     return data;
   }
+  async approveInventory(unit: string, id: string, revision: string): Promise<InventoryCounted> {
+    if (!isPositiveBigint(id)) throw new RequestError(400);
+    const data = await this.request(unit, `/estoque/inventarios/${id}/aprovar`, { revisao: revision });
+    if (!isInventoryCounted(data) || data.inventario_id !== id) throw new RequestError(503);
+    return data;
+  }
 
   async products(unit: string, query = '', status = 'ATIVO', offset = 0): Promise<ProductList> {
     const params = new URLSearchParams({ q: query, status, offset: String(offset) });
