@@ -124,10 +124,12 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   if (inventoryCount) {
     if (!isStockId(inventoryCount)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
     const input = await readJson(request);
-    const valid = request.method === 'PATCH' ? isInventoryRefreshInput(input) : isInventoryCountInput(input);
-    if (new URL(request.url).search || !valid) invalid();
+    if (new URL(request.url).search) invalid();
+    const payload = request.method === 'PATCH'
+      ? (isInventoryRefreshInput(input) ? input : invalid())
+      : (isInventoryCountInput(input) ? input : invalid());
     if (!session.repository.countInventory) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Contagem de inventário indisponível.');
-    return reply(await session.repository.countInventory(unit, inventoryCount, input));
+    return reply(await session.repository.countInventory(unit, inventoryCount, payload));
   }
   if (inventory) {
     const body = await readJson(request);
