@@ -122,7 +122,7 @@ test('RF-016 abre inventário, registra zero e protege a referência contra movi
   const pending = (await read(1, opened.inventario_id)).itens[0];
   assert.equal(pending.contagem, null);
   assert.equal(pending.referencia, null);
-  assert.deepEqual((await db.query(contar({ ...count, revisao: '3', quantidade: '14.5' }))).rows[0].resultado, { ...opened, revisao: '4' });
+  assert.deepEqual((await db.query(contar({ ...count, revisao: '3', quantidade: '13.5' }))).rows[0].resultado, { ...opened, revisao: '4' });
   assert.equal((await rpc('saldos')).saldos[0].quantidade, '15.000000');
   await db.exec('reset role');
   assert.equal((await db.query('select quantidade_referencia::text as q from erp.inventario_item')).rows[0].q, '15.000000');
@@ -131,6 +131,9 @@ test('RF-016 abre inventário, registra zero e protege a referência contra movi
   await sqlRejects(approve(4), 'PT403');
   await become(4);
   await sqlRejects(approve(3), 'PT412');
+  const indicator = (unit = 1, offset = 0) =>
+    `select erp.inventario_indicador(${unit},${opened.inventario_id},${offset}) as resultado`;
+  await sqlRejects(indicator(), 'PT404');
   const review = await read(1, opened.inventario_id);
   assert.equal(review.pode_aprovar, true);
   assert.equal(review.pendentes, 0);
@@ -138,14 +141,20 @@ test('RF-016 abre inventário, registra zero e protege a referência contra movi
   assert.equal(review.itens[0].valor_unitario_referencia, '2.750000');
   assert.deepEqual((await db.query(approve(4))).rows[0].resultado, { ...opened, revisao: '5' });
   await sqlRejects(approve(4), 'PT409');
-  assert.equal((await rpc('saldos')).saldos[0].quantidade, '14.500000');
+  assert.equal((await rpc('saldos')).saldos[0].quantidade, '13.500000');
+  await sqlRejects(indicator(2), 'PT404');
+  const report = (await db.query(indicator())).rows[0].resultado;
+  assert.deepEqual(report.produtos.map(row => [row.referencia, row.contagem, row.diferenca, row.percentual]),
+    [['15.000000', '13.500000', '-1.500000', '10.00']]);
+  assert.deepEqual((await db.query(indicator(1, 50))).rows[0].resultado.produtos, []);
   await become(1);
+  await sqlRejects(indicator(), 'PT403');
   const closed = await read(1, opened.inventario_id);
   assert.equal(closed.pode_contar, false);
   assert.equal(closed.encerrado, true);
   await sqlRejects(contar({ ...count, revisao: '5' }), 'PT404');
   const ledger = (await db.query("select erp.estoque_extrato(1,'listar',jsonb_build_object('produto_id',$1::text,'tipo','INVENTARIO')) as resultado", [p.id])).rows[0].resultado;
-  assert.deepEqual(ledger.itens.map(row => [row.tipo, row.quantidade]), [['INVENTARIO', '-0.500000']]);
+  assert.deepEqual(ledger.itens.map(row => [row.tipo, row.quantidade]), [['INVENTARIO', '-1.500000']]);
 }));
 
 test('RF-016 mantém abertura e contagem isoladas por unidade e distingue zero de pendência', async () => actor(1, async () => {

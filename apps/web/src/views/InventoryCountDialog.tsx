@@ -5,6 +5,7 @@ import type { InventoryDetail, InventoryList, InventoryPosition } from '@erp/con
 import { RequestError } from '../services/api.ts';
 import { decimalLabel } from '../services/stock-api.ts';
 import type { StockApi } from '../services/stock-api.ts';
+import { InventoryIndicatorReport } from './InventoryIndicatorReport.tsx';
 
 const scopeLabels = { GERAL: 'Geral', CATEGORIA: 'Por categoria', CAMARA: 'Por câmara' };
 const dateLabel = (date: string) => date.split('-').reverse().join('/');
@@ -27,6 +28,7 @@ export function InventoryCountDialog({ api, unit, onClose }: { api: StockApi; un
   const [notice, setNotice] = useState('');
   const [needsReference, setNeedsReference] = useState(false);
   const [confirmApproval, setConfirmApproval] = useState(false);
+  const [showIndicator, setShowIndicator] = useState(false);
 
   useEffect(() => {
     const node = dialog.current;
@@ -116,7 +118,11 @@ export function InventoryCountDialog({ api, unit, onClose }: { api: StockApi; un
     } finally { setSaving(false); setConfirmApproval(false); }
   }
 
-  return <dialog ref={dialog} aria-labelledby="inventory-count-title" onCancel={event => { event.preventDefault(); close(); }}>
+  return <dialog ref={dialog} aria-labelledby="inventory-count-title" onCancel={event => {
+    event.preventDefault();
+    if (showIndicator) setShowIndicator(false); else close();
+  }}>
+    {showIndicator && id ? <InventoryIndicatorReport api={api} unit={unit} id={id} onBack={() => setShowIndicator(false)} /> : <>
     <h2 id="inventory-count-title">{id ? `Inventário #${id}` : 'Inventários da unidade'}</h2>
     {error && <p className="notice error" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
@@ -167,6 +173,7 @@ export function InventoryCountDialog({ api, unit, onClose }: { api: StockApi; un
       {result?.mais && <button type="button" disabled={!!selected || saving} onClick={() => go(id, offset + (id ? 50 : 25))}>Próxima página</button>}
       {detail?.pode_aprovar && !confirmApproval && <button type="button" className="primary"
         disabled={detail.pendentes !== 0 || saving} onClick={() => setConfirmApproval(true)}>Aprovar inventário</button>}
+      {review && detail?.encerrado && <button type="button" onClick={() => setShowIndicator(true)}>Relatório de divergências</button>}
       <button type="button" disabled={saving} onClick={close}>Fechar</button>
     </div>
     {detail?.pode_aprovar && confirmApproval && <div className="notice">
@@ -176,5 +183,6 @@ export function InventoryCountDialog({ api, unit, onClose }: { api: StockApi; un
           {saving ? 'Aprovando…' : 'Confirmar aprovação'}
         </button></div>
     </div>}
+    </>}
   </dialog>;
 }

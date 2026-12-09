@@ -66,6 +66,7 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   const inventoryDetail = /^estoque\/inventarios\/([^/]+)$/.exec(route)?.[1];
   const inventoryCount = /^estoque\/inventarios\/([^/]+)\/contagens$/.exec(route)?.[1];
   const inventoryApproval = /^estoque\/inventarios\/([^/]+)\/aprovar$/.exec(route)?.[1];
+  const inventoryIndicator = /^estoque\/inventarios\/([^/]+)\/divergencias$/.exec(route)?.[1];
   const dish = /^pratos\/([^/]+)$/.exec(route)?.[1];
   const dishVersions = /^pratos\/([^/]+)\/versoes$/.exec(route)?.[1];
   const allow = menuMargin || menuVersion || menuDishes || stockPeriod ? 'GET, PATCH' : productEdit ? 'PATCH, DELETE' : confirmation || productLink || productStatus || importedCompletion || lossReview || lossBatch || dishVersions || menuPublication ? 'POST' : route === 'produtos' || route === 'entradas' || route === 'pratos' || lossRegistration || menu ? 'GET, POST' : 'GET';
@@ -113,14 +114,19 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
     if (!session.repository.publishMenu) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Publicação indisponível.');
     return reply(await session.repository.publishMenu(unit, menuPublication, input));
   }
-  if ((inventory || inventoryDetail) && request.method === 'GET') {
-    if (inventoryDetail && !isStockId(inventoryDetail)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
+  if ((inventory || inventoryDetail || inventoryIndicator) && request.method === 'GET') {
+    const id = inventoryDetail ?? inventoryIndicator ?? null;
+    if (id !== null && !isStockId(id)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
     const query = new URL(request.url).searchParams;
     const offset = query.get('offset') ?? '0';
     if ((query.size && (query.size !== 1 || !query.has('offset'))) || !/^(0|[1-9]\d{0,9})$/.test(offset)
       || Number(offset) > 2147483647) invalid();
+    if (inventoryIndicator) {
+      if (!session.repository.inventoryIndicator) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Relatório de inventário indisponível.');
+      return reply(await session.repository.inventoryIndicator(unit, inventoryIndicator, Number(offset)));
+    }
     if (!session.repository.readInventory) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Consulta de inventário indisponível.');
-    return reply(await session.repository.readInventory(unit, inventoryDetail ?? null, Number(offset)));
+    return reply(await session.repository.readInventory(unit, id, Number(offset)));
   }
   if (inventoryApproval) {
     if (!isStockId(inventoryApproval)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
