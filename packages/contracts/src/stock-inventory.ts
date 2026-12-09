@@ -37,6 +37,24 @@ export interface InventorySummary extends InventoryOpened {
   data_corte: string; escopo: InventoryScope['tipo']; contagem_cega: boolean;
 }
 export interface InventoryList { inventarios: InventorySummary[]; mais: boolean }
+export interface InventoryIndicator extends InventoryOpened {
+  mais: boolean;
+  produtos: {
+    produto_id: string; medida_id: string; produto: string; medida: string;
+    referencia: string; contagem: string; diferenca: string; valor: string; percentual: string | null;
+  }[];
+}
+
+export function isInventoryIndicator(value: unknown): value is InventoryIndicator {
+  return isRecord(value) && hasExactFields(value, ['inventario_id', 'produtos', 'mais']) && isStockId(value.inventario_id)
+    && typeof value.mais === 'boolean' && Array.isArray(value.produtos) && value.produtos.length <= 50
+    && value.produtos.every(row => isRecord(row)
+      && hasExactFields(row, ['produto_id', 'medida_id', 'produto', 'medida', 'referencia', 'contagem', 'diferenca', 'valor', 'percentual'])
+      && isStockId(row.produto_id) && isStockId(row.medida_id) && isText(row.produto, 200) && isText(row.medida, 100)
+      && isStockDecimal(row.referencia, { calculated: true }) && isStockDecimal(row.contagem, { calculated: true })
+      && isStockDecimal(row.diferenca, { calculated: true, signed: true }) && isStockDecimal(row.valor, { calculated: true, signed: true })
+      && (row.percentual === null || isStockDecimal(row.percentual, { calculated: true })));
+}
 export interface InventoryPosition {
   lote_id: string; camara_id: string; lote: string; produto: string; camara: string; medida: string;
   contagem: string | null; referencia: string | null;

@@ -8,6 +8,7 @@ export interface StockRepository {
   countInventory?(unit: string, id: string, input: import('@erp/contracts').InventoryCountInput | import('@erp/contracts').InventoryRefreshInput): Promise<import('@erp/contracts').InventoryCounted>;
   readInventory?(unit: string, id: string | null, offset: number): Promise<import('@erp/contracts').InventoryDetail | import('@erp/contracts').InventoryList>;
   approveInventory?(unit: string, id: string, revision: string): Promise<import('@erp/contracts').InventoryCounted>;
+  inventoryIndicator?(unit: string, id: string, offset: number): Promise<import('@erp/contracts').InventoryIndicator>;
   dishIngredients?(unit: string, query: string): Promise<{ insumos: import('@erp/contracts').DishIngredientOption[] }>;
   searchDishes?(unit: string, query: import('@erp/contracts').DishSearchQuery): Promise<import('@erp/contracts').DishSearchPage>;
   createDishRecipe?(unit: string, input: import('@erp/contracts').DishRecipeInput): Promise<import('@erp/contracts').DishRecipe>;

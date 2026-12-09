@@ -10,7 +10,7 @@ import { isStockLossReport } from '@erp/contracts';
 import { isMenuCategoryMargin, isMenuDraftDetail, isMenuDraftPage, isMenuDraftResult, isMenuForecast, isMenuForecastDetail, isMenuForecastWithMargins, isMenuForecastWithStock, isMenuGrade, isMenuMealDishes, isMenuPublication, isPublishedMenuPage } from '@erp/contracts';
 import { isDishIngredients, isDishRecipe, isDishSearchPage } from '@erp/contracts';
 import { isStockPeriod } from '@erp/contracts';
-import { isInventoryCounted, isInventoryDetail, isInventoryList, isInventoryOpened } from '@erp/contracts';
+import { isInventoryCounted, isInventoryDetail, isInventoryIndicator, isInventoryList, isInventoryOpened } from '@erp/contracts';
 
 function unavailable(): never { throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Serviço de estoque indisponível.'); }
 function catalogProduct(value: unknown): CatalogProduct {
@@ -343,6 +343,12 @@ export function createSupabaseStockSession(env: StockRuntimeEnv, token: string, 
         if (result.error?.code === 'PT409') throw new ApiError(409, 'STOCK_CONFLICT', 'Confira se há contagens pendentes ou posições que exigem recontagem.');
         translate(result.error, result.status);
         if (!isInventoryCounted(result.data) || result.data.inventario_id !== id) unavailable();
+        return result.data;
+      },
+      async inventoryIndicator(unit, id, offset) {
+        const result = await client.schema('erp').rpc('inventario_indicador', { p_unidade: unit, p_inventario: id, p_offset: offset });
+        translate(result.error, result.status);
+        if (!isInventoryIndicator(result.data) || result.data.inventario_id !== id) unavailable();
         return result.data;
       },
       async availableProducts(unit, query) {

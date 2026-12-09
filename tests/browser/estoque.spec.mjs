@@ -512,6 +512,10 @@ test('RF-016 gestor revisa divergência e confirma a aprovação', async ({ page
   await page.route('**/estoque/inventarios**', route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
+    if (path.endsWith('/divergencias')) return route.fulfill({ json: {
+      inventario_id: '91', mais: false, produtos: [{ produto_id: '10', medida_id: '1', produto: 'Arroz', medida: 'kg',
+        referencia: '20.000000', contagem: '18.000000', diferenca: '-2.000000', valor: '-8.00', percentual: '10.00' }],
+    } });
     if (path.endsWith('/aprovar')) {
       writes.push(request.postDataJSON());
       return route.fulfill({ json: { inventario_id: '91', revisao: '3' } });
@@ -533,6 +537,11 @@ test('RF-016 gestor revisa divergência e confirma a aprovação', async ({ page
   await expect(dialog.getByText('Inventário aprovado e encerrado.')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Aprovar inventário' })).toHaveCount(0);
   expect(writes).toEqual([{ revisao: '2' }]);
+  await dialog.getByRole('button', { name: 'Relatório de divergências' }).click();
+  const report = page.getByRole('dialog', { name: 'Divergências do inventário #91' });
+  await expect(report.getByRole('cell', { name: '10%', exact: true })).toBeVisible();
+  await report.getByRole('button', { name: 'Voltar ao inventário' }).click();
+  await expect(dialog.getByText(/Encerrado/).first()).toBeVisible();
 });
 
 test('RF-016 simula divergência por lote e local usando a contagem digitada', async ({ page }) => {
