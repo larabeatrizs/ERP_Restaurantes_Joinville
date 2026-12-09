@@ -1,10 +1,10 @@
 import { isRecord } from './index.ts';
 import { hasExactFields, isIsoDate, isStockDecimal, isStockId, isText } from './stock.ts';
 
-export type StockMovementType = 'ENTRADA' | 'REQUISICAO_RAPIDA' | 'PERDA';
+export type StockMovementType = 'ENTRADA' | 'REQUISICAO_RAPIDA' | 'PERDA' | 'INVENTARIO';
 
 function isMovementType(value: unknown): value is StockMovementType {
-  return value === 'ENTRADA' || value === 'REQUISICAO_RAPIDA' || value === 'PERDA';
+  return value === 'ENTRADA' || value === 'REQUISICAO_RAPIDA' || value === 'PERDA' || value === 'INVENTARIO';
 }
 
 export interface StockLedgerFilters {
