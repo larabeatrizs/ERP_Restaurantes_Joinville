@@ -110,7 +110,7 @@ export function ProductPanel({ api, unit, unitName = '', context, onDirty, onBus
   return <>
     {supplierProduct && <HabitualSuppliersDialog api={api} unit={unit} product={supplierProduct}
       available={context.fornecedores} editable={editable} onClose={() => setSupplierProduct(undefined)}
-      onSaved={() => setReload(value => value + 1)} />}
+      onSaved={() => { setDraft(undefined); setSelected(undefined); setReload(value => value + 1); }} />}
     {report && <ReportPreview report={report} onClose={() => setReport(undefined)} />}
     {message && <p role="status" className="success">{message}</p>}
     {error && <p role="alert" className="notice error">{error}</p>}
@@ -139,6 +139,7 @@ export function ProductPanel({ api, unit, unitName = '', context, onDirty, onBus
         </section>
       </fieldset>
       <div className="actions footer-actions"><button type="button" disabled={saving} onClick={() => { if (discard()) { setDraft(undefined); setSelected(undefined); setDirty(false); setError(''); setReload(value => value + 1); } }}>Voltar aos produtos</button>
+        {selected && <button type="button" disabled={saving || dirty} onClick={() => setSupplierProduct(selected)}>Fornecedores habituais</button>}
         <button className="primary" disabled={saving || !editable || !dirty || (!!imported&&!reviewed)}>{saving ? 'Salvando…' : 'Salvar produto'}</button></div>
     </form> : <>
       <div className="section-heading"><p className="hint">{editable ? 'Produtos e parâmetros de estoque da unidade selecionada.' : 'Acesso somente para consulta.'}</p><div className="actions"><button disabled={loading || saving} onClick={() => void generateReport()}>{saving ? 'Gerando relatório…' : 'Relatório de produtos'}</button><button className="primary" disabled={!editable || saving || !context.medidas.length || !context.categorias.length} onClick={() => open()}>Novo produto</button></div></div>
@@ -152,7 +153,6 @@ export function ProductPanel({ api, unit, unitName = '', context, onDirty, onBus
           <thead><tr><th>Produto</th><th>Categoria</th><th>Armazenamento</th><th>Unidade</th><th>Estoque mínimo</th><th>Situação</th><th>Ações</th></tr></thead>
           <tbody>{rows.map(product => <tr key={product.id}><th scope="row">{product.descricao}<span className="table-secondary">{product.complemento}</span></th><td>{product.categoria_descricao}</td><td>{storage[product.armazenamento]}</td><td>{product.unidade_sigla}</td><td className="numeric">{decimalLabel(product.estoque_minimo)}</td><td><span className="badge">{product.status === 'ATIVO' ? 'Ativo' : 'Inativo'}</span></td><td><div className="actions table-actions"><button className="table-action" disabled={saving} onClick={() => open(product)}>{editable ? 'Editar' : 'Visualizar'}<span className="sr-only"> {product.descricao}</span></button>
             <button className="table-action" disabled={!lifecycle || saving} onClick={() => void changeLifecycle(product)}>{product.status === 'ATIVO' ? 'Inativar' : 'Ativar'}<span className="sr-only"> {product.descricao}</span></button>
-            <button className="table-action" disabled={saving} onClick={() => setSupplierProduct(product)}>Fornecedores habituais<span className="sr-only"> de {product.descricao}</span></button>
             <button className="table-action" disabled={!lifecycle || saving || !product.pode_excluir} onClick={() => void changeLifecycle(product, true)}>Excluir<span className="sr-only"> {product.descricao}</span></button>
             {!product.pode_excluir && <span className="table-secondary">{product.motivo_exclusao === 'OUTRA_UNIDADE' ? 'Vinculado a outra unidade; use a inativação.' : 'Possui vínculos ou histórico; use a inativação.'}</span>}
           </div></td></tr>)}</tbody>

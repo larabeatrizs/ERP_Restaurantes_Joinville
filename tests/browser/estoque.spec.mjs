@@ -450,7 +450,8 @@ test('RF-003 edita fornecedores habituais preservando vínculo fora do catálogo
     return route.fulfill({ json: { produto_id: productId, revisao: revision, fornecedores: ['99'] } });
   });
   await navigate(page, 'Produtos');
-  await page.getByRole('button', { name: 'Fornecedores habituais de Arroz branco' }).click();
+  await page.getByRole('button', { name: 'Editar Arroz branco' }).click();
+  await page.getByRole('button', { name: 'Fornecedores habituais', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Fornecedores habituais' });
   await expect(dialog.getByText('Fornecedor #99 indisponível no catálogo ativo')).toBeVisible();
   const add = async () => {
