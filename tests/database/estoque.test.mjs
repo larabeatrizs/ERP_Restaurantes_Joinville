@@ -289,6 +289,33 @@ test('EST-002 modo ausente e validade ausente em perecível bloqueiam; documento
  await db.exec('reset role');await sqlRejects(`update erp.requisicao_rapida set estado='CONTESTADA',revisao=revisao+1,motivo='Revisão indevida' where id=${r.id}`);
 }));
 const supplierInput=(extra={})=>({razao_social:'Fornecedor CAD005',cnpj_cpf:'12ABC34501DE35',nome_fantasia:null,contato:null,telefone:null,email:null,endereco:null,observacoes:null,tipo_fornecedor:null,condicao_pagamento:null,prazo_entrega_dias:0,pedido_minimo:'0.000001',agricultura_familiar:false,canal_preferido:null,...extra});
+
+test('RF-003/RF-011 vincula fornecedores habituais por produto com revisão e auditoria', async () => actor(1, async () => {
+  const p = await create();
+  const f = (await supplier('criar', supplierInput())).fornecedor;
+  const command = (body = null, unit = 1) =>
+    `select erp.produto_fornecedores_habituais(${unit},${p.id},${body ? `'${JSON.stringify(body)}'` : 'null'}) as resultado`;
+  const read = async (body = null) => (await db.query(command(body))).rows[0].resultado;
+  assert.deepEqual(await read(), { produto_id: p.id, revisao: '1', fornecedores: [] });
+  const change = { revisao: '1', fornecedores: [f.id, '1'] };
+  await sqlRejects(command({ ...change, fornecedores: [f.id, f.id] }), 'PT422');
+  await sqlRejects(command({ ...change, fornecedores: ['999999'] }), 'PT422');
+  const saved = await read(change);
+  assert.deepEqual(saved, { produto_id: p.id, revisao: '2', fornecedores: ['1', f.id] });
+  await sqlRejects(command(change), 'PT412');
+  await sqlRejects('select * from erp.produto_fornecedor', '42501');
+  await become(2);
+  await sqlRejects(command(null, 2), 'PT404');
+  await become(3);
+  assert.deepEqual(await read(), saved);
+  await sqlRejects(command({ ...change, revisao: '2' }), 'PT403');
+  await become(4);
+  assert.equal((await rpc('produtos')).produtos[0].motivo_exclusao, 'VINCULADO');
+  await supplierRejects('excluir', { id: f.id, revisao: f.revisao }, 'PT409');
+  assert.deepEqual(await read({ revisao: '2', fornecedores: [f.id] }), { ...saved, revisao: '3', fornecedores: [f.id] });
+  await db.exec('reset role');
+  assert.equal((await db.query("select count(*)::int n from erp.auditoria_estoque where acao='produto_fornecedores_habituais'")).rows[0].n, 2);
+}));
 function supplierDocument(base){let result=base;for(let step=0;step<2;step++){let sum=0;for(let i=0;i<result.length;i++)sum+=(result.charCodeAt(i)-48)*(2+(result.length-1-i)%8);const mod=sum%11;result+=mod<2?'0':String(11-mod);}return result;}
 async function supplier(action,data={},unit=1,client=db){return (await client.query('select erp.fornecedor_operacao($1,$2,$3::jsonb) as result',[unit,action,JSON.stringify(data)])).rows[0].result;}
 async function supplierRejects(action,data,code='PT422',unit=1){await db.exec('savepoint supplier_error');await assert.rejects(()=>supplier(action,data,unit),{code});await db.exec('rollback to savepoint supplier_error');}
@@ -1573,7 +1600,7 @@ test('CARGA-002 conclui o mesmo nome em cada unidade sem expor origens cruzadas 
 
 test('schema novo tem RLS, executor restrito e nenhum DML cliente ou USAGE auth', async () => {
   const rows = (await db.query("select relname,relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='erp' and c.relkind='r'")).rows;
-  assert.equal(rows.length, 40); assert.ok(rows.every((r) => r.relrowsecurity));
+  assert.equal(rows.length, 41); assert.ok(rows.every((r) => r.relrowsecurity));
   const role = (await db.query("select rolcanlogin,rolsuper,rolbypassrls,rolcreatedb,rolcreaterole from pg_roles where rolname='erp_stock_writer'")).rows[0];
   assert.ok(Object.values(role).every((v) => v === false));
   const grants = (await db.query("select has_schema_privilege('erp_stock_writer','auth','USAGE') as auth_usage,pg_has_role('authenticated','erp_stock_writer','MEMBER') as member,has_schema_privilege('erp_stock_writer','erp_private','CREATE') as can_create")).rows[0];
