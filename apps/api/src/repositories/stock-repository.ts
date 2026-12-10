@@ -4,6 +4,7 @@ import type { StockLossReviewState, StockLossPanel, StockLossRegistration, Stock
 
 export interface StockRuntimeEnv { SUPABASE_URL?: string; SUPABASE_PUBLISHABLE_KEY?: string }
 export interface StockRepository {
+  habitualSuppliers?(unit: string, id: string, input: import('@erp/contracts').HabitualSuppliersInput | null): Promise<import('@erp/contracts').HabitualSuppliers>;
   openInventory?(unit: string, key: string, input: import('@erp/contracts').InventoryOpeningInput): Promise<import('@erp/contracts').InventoryOpened>;
   countInventory?(unit: string, id: string, input: import('@erp/contracts').InventoryCountInput | import('@erp/contracts').InventoryRefreshInput): Promise<import('@erp/contracts').InventoryCounted>;
   readInventory?(unit: string, id: string | null, offset: number): Promise<import('@erp/contracts').InventoryDetail | import('@erp/contracts').InventoryList>;

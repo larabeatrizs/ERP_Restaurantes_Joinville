@@ -1,5 +1,7 @@
 import { isRecord, isPositiveBigint, isStockLotTrace, isStockMealTrace, isWithdrawalAllocation, isWithdrawalMeals } from '@erp/contracts';
 import { isInventoryCounted, isInventoryDetail, isInventoryIndicator, isInventoryList, isInventoryOpened } from '@erp/contracts';
+import { isHabitualSuppliers } from '@erp/contracts';
+import type { HabitualSuppliers, HabitualSuppliersInput } from '@erp/contracts';
 import type { InventoryIndicator } from '@erp/contracts';
 import type { InventoryCountInput, InventoryCounted, InventoryDetail, InventoryList, InventoryOpened, InventoryOpeningInput, InventoryRefreshInput } from '@erp/contracts';
 import type { WithdrawalAllocationInput } from '@erp/contracts';
@@ -27,6 +29,12 @@ import type { StockLossBatchRegistration } from '@erp/contracts';
 import type { StockLossReviewState, StockLossPanel, StockLossRegistration, StockLossRegistrationContext } from '@erp/contracts';
 
 export class StockApi {
+  async habitualSuppliers(unit: string, id: string, input?: HabitualSuppliersInput): Promise<HabitualSuppliers> {
+    if (!isPositiveBigint(id)) throw new RequestError(400);
+    const data = await this.request(unit, `/produtos/${id}/fornecedores-habituais`, input, 'PATCH');
+    if (!isHabitualSuppliers(data) || data.produto_id !== id) throw new RequestError(503);
+    return data;
+  }
   async lotTrace(unit: string, lot: string) {
     if (!isStockId(lot)) throw new RequestError(400);
     const data = await this.request(unit, `/estoque/rastreabilidade?${new URLSearchParams({ lote: lot })}`);

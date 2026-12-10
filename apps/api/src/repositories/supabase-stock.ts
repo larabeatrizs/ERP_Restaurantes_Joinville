@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { isHabitualSuppliers } from '@erp/contracts';
 import { isImportedProducts, isStockAlerts, isStockExpiry, isStockLedger, isStockLossPanel, isStockLossRegistrationContext, isStockLotTrace, isStockMealTrace } from '@erp/contracts';
 import { isEntradaInput, isEntradaItemInput, isIsoDate, isProdutoInput, isRecord, isStockDecimal, isStockId, isStorageType, isText, productInputFields } from '@erp/contracts';
 import type { CatalogProduct, Product, Receipt, ReceiptItem, StockBalance, StockContext } from '@erp/contracts';
@@ -316,6 +317,13 @@ export function createSupabaseStockSession(env: StockRuntimeEnv, token: string, 
       async importedProducts(unit,query){const result=await operation(unit,'listar',query,'produto_importado_operacao');if(!isImportedProducts(result))unavailable();return result;},
       async completeImportedProduct(unit,id,input){const result=await operation(unit,'concluir',{id,produto:input},'produto_importado_operacao');return{produto:product(result.produto)};},
       async context(unit) { return context(await operation(unit, 'contexto', {})); },
+      async habitualSuppliers(unit, id, input) {
+        const result = await client.schema('erp').rpc('produto_fornecedores_habituais', { p_unidade: unit, p_produto: id, p_dados: input });
+        if (result.error?.code === 'PT422') throw new ApiError(422, 'INVALID_STOCK_INPUT', 'Confira os fornecedores selecionados.');
+        translate(result.error, result.status);
+        if (!isHabitualSuppliers(result.data) || result.data.produto_id !== id) unavailable();
+        return result.data;
+      },
       async openInventory(unit, key, input) {
         const result = await client.schema('erp').rpc('inventario_abrir', { p_unidade: unit, p_chave: key, p_dados: input });
         translate(result.error, result.status);

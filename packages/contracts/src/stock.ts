@@ -53,6 +53,22 @@ export interface ReceiptList { entradas: Receipt[] }
 export interface StockBalances { saldos: StockBalance[] }
 export interface ProductResult { produto: Product }
 export interface ReceiptResult { entrada: Receipt }
+export interface HabitualSuppliersInput { revisao: string; fornecedores: string[] }
+export interface HabitualSuppliers extends HabitualSuppliersInput { produto_id: string }
+
+function isHabitualSupplierIds(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length <= 100 && value.every(isStockId) && new Set(value).size === value.length;
+}
+
+export function isHabitualSuppliersInput(value: unknown): value is HabitualSuppliersInput {
+  return isRecord(value) && hasExactFields(value, ['revisao', 'fornecedores'])
+    && isStockId(value.revisao) && isHabitualSupplierIds(value.fornecedores);
+}
+
+export function isHabitualSuppliers(value: unknown): value is HabitualSuppliers {
+  return isRecord(value) && hasExactFields(value, ['produto_id', 'revisao', 'fornecedores'])
+    && isStockId(value.produto_id) && isStockId(value.revisao) && isHabitualSupplierIds(value.fornecedores);
+}
 
 export const productInputFields = ['descricao', 'complemento', 'unidade_medida_id', 'categoria_id', 'perecivel', 'armazenamento', 'fator_correcao', 'apresentacao_compra', 'quantidade_apresentacao', 'estoque_minimo', 'estoque_maximo', 'ponto_reposicao', 'status'] as const;
 const itemFields = ['produto_id', 'quantidade', 'valor_unitario', 'numero_lote', 'validade', 'camara_id', 'temperatura', 'aspecto_embalagem', 'conformidade', 'motivo'] as const;
