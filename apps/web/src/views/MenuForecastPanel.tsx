@@ -11,9 +11,10 @@ import { mealLabels } from './MenuSavedDrafts.tsx';
 import { MenuCategoryMarginDialog } from './MenuCategoryMarginDialog.tsx';
 import { ReportPreview } from './ReportPreview.tsx';
 
+const dateLabel = (value: string) => value.split('-').reverse().join('/');
+
 function periodLabel(menu: MenuDraftSummary) {
-  const date = (value: string) => value.split('-').reverse().join('/');
-  return `${date(menu.inicio)} a ${date(menu.fim)}`;
+  return `${dateLabel(menu.inicio)} a ${dateLabel(menu.fim)}`;
 }
 
 function quantityLabel(value: string) {
@@ -42,7 +43,9 @@ function purchaseDeficit(row: MenuForecastWithMargins['insumos'][number]) {
   const packageCount = packageSize ? (deficit + packageSize - 1n) / packageSize : null;
   return [[row.produto, row.categoria, row.medida, quantityLabel(row.necessidade),
     quantityLabel(row.saldo_atual), scaledQuantity(deficit), row.embalagem_compra?.descricao ?? 'Embalagem indisponível',
-    packageCount?.toLocaleString('pt-BR') ?? '—', packageCount && packageSize ? scaledQuantity(packageCount * packageSize) : '—']];
+    packageCount?.toLocaleString('pt-BR') ?? '—', packageCount && packageSize ? scaledQuantity(packageCount * packageSize) : '—',
+    row.primeiro_uso ? dateLabel(row.primeiro_uso) : '—',
+    row.vespera_primeiro_uso ? dateLabel(row.vespera_primeiro_uso) : '—']];
 }
 
 function csvQuantity(value: string | null) {
@@ -178,8 +181,8 @@ export function MenuForecastPanel({ api, unit, unitName }: { api: StockApi; unit
         'Previsão de insumos', unitName, scope, summaryHeaders, summaryRows,
       ))}>Relatório da previsão</button>
       <button type="button" onClick={() => setReport(createConsultationReport(
-        'Déficit para compras', unitName, `${scope} · Base preliminar calculada com os lotes válidos hoje. O consumo previsto de cardápios anteriores, a seleção do fornecedor e o prazo de entrega ainda precisam ser considerados.`,
-        ['Produto', 'Categoria', 'Medida', 'Necessidade prevista', 'Saldo atual', 'Déficit', 'Embalagem padrão', 'Embalagens', 'Quantidade sugerida'],
+        'Déficit para compras', unitName, `${scope} · Base preliminar com os lotes válidos hoje. A véspera do primeiro uso é a base do cálculo. A data limite ainda depende do prazo do fornecedor e da janela de descongelamento, quando aplicável. O consumo previsto de cardápios anteriores ainda precisa ser considerado.`,
+        ['Produto', 'Categoria', 'Medida', 'Necessidade prevista', 'Saldo atual', 'Déficit', 'Embalagem padrão', 'Embalagens', 'Quantidade sugerida', 'Primeiro uso previsto', 'Véspera do primeiro uso'],
         forecast.insumos.flatMap(purchaseDeficit).sort((a, b) => a[1]!.localeCompare(b[1]!, 'pt-BR') || a[0]!.localeCompare(b[0]!, 'pt-BR')),
       ))}>Déficit para compras</button></div>}
       {!!forecast.insumos.length && <p className="hint">O saldo atual considera os lotes válidos hoje na unidade.</p>}

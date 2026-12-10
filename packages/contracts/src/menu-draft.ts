@@ -47,6 +47,7 @@ export interface MenuForecastWithMargins extends MenuForecastWithStock {
   insumos: (MenuForecastWithStock['insumos'][number] & {
     categoria_id: string; margem_aplicada: string; pode_editar_margem: boolean;
     embalagem_compra?: { descricao: string; quantidade: string } | null;
+    primeiro_uso?: string | null; vespera_primeiro_uso?: string | null;
   })[];
 }
 
@@ -55,10 +56,14 @@ export function isMenuForecastWithMargins(value: unknown, version: string): valu
   const stockRows = [];
   for (const row of value.insumos) {
     if (!isRecord(row)) return false;
-    const { categoria_id, margem_aplicada, pode_editar_margem, embalagem_compra, ...stock } = row;
+    const { categoria_id, margem_aplicada, pode_editar_margem, embalagem_compra, primeiro_uso, vespera_primeiro_uso, ...stock } = row;
     if (!isStockId(categoria_id) || !isMargin(margem_aplicada) || typeof pode_editar_margem !== 'boolean') return false;
     if (embalagem_compra != null && (!isRecord(embalagem_compra) || !hasExactFields(embalagem_compra, ['descricao', 'quantidade'])
       || !isText(embalagem_compra.descricao, 100) || !isStockDecimal(embalagem_compra.quantidade, { positive: true }))) return false;
+    if (primeiro_uso != null || vespera_primeiro_uso != null) {
+      if (!isIsoDate(primeiro_uso) || !isIsoDate(vespera_primeiro_uso)
+        || Date.parse(primeiro_uso) - Date.parse(vespera_primeiro_uso) !== 86_400_000) return false;
+    }
     stockRows.push(stock);
   }
   return isMenuForecastWithStock({ ...value, insumos: stockRows }, version);
