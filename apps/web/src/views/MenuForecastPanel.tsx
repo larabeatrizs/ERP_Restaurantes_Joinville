@@ -29,13 +29,20 @@ function stockCoverage(row: MenuForecastWithStock['insumos'][number]) {
     : 'Saldo atual cobre a previsão';
 }
 
-function purchaseDeficit(row: MenuForecastWithStock['insumos'][number]) {
+function scaledQuantity(value: bigint) {
+  const digits = value.toString().padStart(13, '0');
+  return quantityLabel(`${digits.slice(0, -12)}.${digits.slice(-12)}`);
+}
+
+function purchaseDeficit(row: MenuForecastWithMargins['insumos'][number]) {
   if (row.saldo_atual === null) return [];
   const deficit = decimalUnits(row.necessidade) - decimalUnits(row.saldo_atual);
   if (deficit <= 0n) return [];
-  const digits = deficit.toString().padStart(13, '0');
+  const packageSize = row.embalagem_compra ? decimalUnits(row.embalagem_compra.quantidade) : null;
+  const packageCount = packageSize ? (deficit + packageSize - 1n) / packageSize : null;
   return [[row.produto, row.categoria, row.medida, quantityLabel(row.necessidade),
-    quantityLabel(row.saldo_atual), quantityLabel(`${digits.slice(0, -12)}.${digits.slice(-12)}`)]];
+    quantityLabel(row.saldo_atual), scaledQuantity(deficit), row.embalagem_compra?.descricao ?? 'Embalagem indisponível',
+    packageCount?.toLocaleString('pt-BR') ?? '—', packageCount && packageSize ? scaledQuantity(packageCount * packageSize) : '—']];
 }
 
 function csvQuantity(value: string | null) {
@@ -171,8 +178,8 @@ export function MenuForecastPanel({ api, unit, unitName }: { api: StockApi; unit
         'Previsão de insumos', unitName, scope, summaryHeaders, summaryRows,
       ))}>Relatório da previsão</button>
       <button type="button" onClick={() => setReport(createConsultationReport(
-        'Déficit para compras', unitName, `${scope} · Base preliminar calculada com os lotes válidos hoje. O déficit ainda precisa ser ajustado pelo consumo previsto de cardápios anteriores, pela embalagem e pelo prazo de entrega.`,
-        ['Produto', 'Categoria', 'Medida', 'Necessidade prevista', 'Saldo atual', 'Déficit'],
+        'Déficit para compras', unitName, `${scope} · Base preliminar calculada com os lotes válidos hoje. O consumo previsto de cardápios anteriores, a seleção do fornecedor e o prazo de entrega ainda precisam ser considerados.`,
+        ['Produto', 'Categoria', 'Medida', 'Necessidade prevista', 'Saldo atual', 'Déficit', 'Embalagem padrão', 'Embalagens', 'Quantidade sugerida'],
         forecast.insumos.flatMap(purchaseDeficit).sort((a, b) => a[1]!.localeCompare(b[1]!, 'pt-BR') || a[0]!.localeCompare(b[0]!, 'pt-BR')),
       ))}>Déficit para compras</button></div>}
       {!!forecast.insumos.length && <p className="hint">O saldo atual considera os lotes válidos hoje na unidade.</p>}
