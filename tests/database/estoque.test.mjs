@@ -953,6 +953,7 @@ test('RF-005/RF-009 preservam versões de ficha e validam os vínculos de cardá
   const configuredRow = (await withMargins(1)).rows[0].resultado.insumos[0];
   assert.equal(configuredRow.margem_aplicada, '0');
   assert.equal(configuredRow.pode_editar_margem, true);
+  assert.deepEqual(configuredRow.embalagem_compra, { descricao: 'Saco de 5 kg', quantidade: '5.000000' });
   await become(1);
   assert.equal((await withMargins(1)).rows[0].resultado.insumos[0].pode_editar_margem, false);
   await become(7);
