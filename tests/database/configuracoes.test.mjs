@@ -64,7 +64,7 @@ test('inventário de staging lê metadados em transação readonly sem alterar c
   const report = results.find(result => result.rows?.[0]?.inventario)?.rows[0].inventario;
   assert.ok(report);
   assert.equal(report.somente_leitura, 'on');
-  assert.equal(report.relacoes.filter(row => row.schema === 'erp').length, 40);
+  assert.equal(report.relacoes.filter(row => row.schema === 'erp').length, 41);
   assert.ok(report.relacoes.filter(row => row.schema === 'erp').every(row => row.rls));
   assert.equal(report.funcoes.find(row => row.schema === 'erp_private' && row.nome === 'atualizar_configuracao').proprietario, 'erp_config_writer');
   assert.deepEqual((await state()).rows, before);
@@ -74,7 +74,7 @@ test('inventário de staging lê metadados em transação readonly sem alterar c
 test('verificador da fundação confere RLS, grants e escritor restrito no laboratório', async () => {
   const sql = await readFile(new URL('../../scripts/staging/verificar-fundacao.sql', import.meta.url), 'utf8');
   const report = (await db.query(sql)).rows[0].foundation;
-  assert.equal(report.tables.length, 40);
+  assert.equal(report.tables.length, 41);
   assert.ok(report.tables.every(table => table.rls && !table.anon_select && !table.authenticated_write));
   assert.equal(report.anon_erp_usage, false);
   assert.equal(report.anon_private_usage, false);
@@ -124,6 +124,7 @@ test('verificador da fundação confere RLS, grants e escritor restrito no labor
     ['erp_private', 'prato_ficha_web', 'erp_stock_writer'],
     ['erp_private', 'produto_ciclo_operacao', 'erp_stock_writer'],
     ['erp_private', 'produto_exclusao_motivo', 'erp_product_reference_reader'],
+    ['erp_private', 'produto_fornecedores_habituais', 'erp_stock_writer'],
     ['erp_private', 'produto_importado_operacao', 'erp_stock_writer'],
     ['erp_private', 'requisicao_conciliar', 'erp_stock_writer'],
     ['erp_private', 'requisicao_operacao', 'erp_stock_writer'],
@@ -461,7 +462,7 @@ test('retorno por desativação nega leitura/RPC sem excluir dados', async () =>
 
 test('RLS nas tabelas e somente funções privilegiadas conhecidas com executores restritos', async () => {
   const tables = await db.query("select relname,relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='erp' and c.relkind='r'");
-  assert.equal(tables.rows.length, 40);
+  assert.equal(tables.rows.length, 41);
   assert.ok(tables.rows.every((row) => row.relrowsecurity));
   const functions = await db.query("select proname,pg_get_userbyid(proowner) as owner,proconfig from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('erp','erp_private') and prosecdef");
   assert.deepEqual(functions.rows.map(row => [row.proname, row.owner]).sort(), [
@@ -488,6 +489,7 @@ test('RLS nas tabelas e somente funções privilegiadas conhecidas com executore
     ['cardapio_listar_publicados','erp_stock_writer'],
     ['inventario_abrir','erp_stock_writer'],
     ['inventario_aprovar','erp_stock_writer'],
+    ['produto_fornecedores_habituais','erp_stock_writer'],
     ['inventario_consultar','erp_stock_writer'],
     ['inventario_contar','erp_stock_writer'],
     ['inventario_indicador','erp_stock_writer'],
@@ -503,7 +505,7 @@ test('RLS nas tabelas e somente funções privilegiadas conhecidas com executore
   const referenceRole=(await db.query("select rolcanlogin,rolsuper,rolbypassrls,rolcreaterole,rolcreatedb from pg_roles where rolname='erp_product_reference_reader'")).rows[0];
   assert.ok(Object.values(referenceRole).every(value=>value===false));
   assert.equal((await db.query("select has_schema_privilege('erp_product_reference_reader','erp_private','CREATE') allowed")).rows[0].allowed,false);
-  assert.deepEqual((await db.query("select table_name from information_schema.role_table_grants where grantee='erp_product_reference_reader' and privilege_type='SELECT' order by table_name")).rows.map(r=>r.table_name),['entrada_item','lote','produto_unidade']);
+  assert.deepEqual((await db.query("select table_name from information_schema.role_table_grants where grantee='erp_product_reference_reader' and privilege_type='SELECT' order by table_name")).rows.map(r=>r.table_name),['entrada_item','lote','produto_fornecedor','produto_unidade']);
   const role = (await db.query("select rolcanlogin,rolsuper,rolbypassrls,rolcreaterole,rolcreatedb from pg_roles where rolname='erp_config_writer'")).rows[0];
   assert.ok(Object.values(role).every((value) => value === false));
   const grants = (await db.query("select pg_has_role('authenticated','erp_config_writer','MEMBER') as member,has_schema_privilege('erp_config_writer','erp_private','CREATE') as can_create,has_column_privilege('erp_config_writer','erp.parametro_unidade','alterado_por','UPDATE') as actor_write")).rows[0];
