@@ -9,6 +9,7 @@ import { productReport } from '../services/stock-reports.ts';
 import type { ConsultationReport } from '../services/stock-reports.ts';
 import { ReportPreview } from './ReportPreview.tsx';
 import { RequestError } from '../services/api.ts';
+import { HabitualSuppliersDialog } from './HabitualSuppliersDialog.tsx';
 const ImportedProductsPanel=lazy(()=>import('./ImportedProductsPanel.tsx').then(module=>({default:module.ImportedProductsPanel})));
 
 const storage = { SECO: 'Seco', RESFRIADO: 'Resfriado', CONGELADO: 'Congelado' };
@@ -39,6 +40,7 @@ export function ProductPanel({ api, unit, unitName = '', context, onDirty, onBus
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<ProdutoInput>();
   const [selected, setSelected] = useState<Product>();
+  const [supplierProduct, setSupplierProduct] = useState<Product>();
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -106,6 +108,9 @@ export function ProductPanel({ api, unit, unitName = '', context, onDirty, onBus
     } finally { setSaving(false); }
   }
   return <>
+    {supplierProduct && <HabitualSuppliersDialog api={api} unit={unit} product={supplierProduct}
+      available={context.fornecedores} editable={editable} onClose={() => setSupplierProduct(undefined)}
+      onSaved={() => { setDraft(undefined); setSelected(undefined); setReload(value => value + 1); }} />}
     {report && <ReportPreview report={report} onClose={() => setReport(undefined)} />}
     {message && <p role="status" className="success">{message}</p>}
     {error && <p role="alert" className="notice error">{error}</p>}
@@ -134,6 +139,7 @@ export function ProductPanel({ api, unit, unitName = '', context, onDirty, onBus
         </section>
       </fieldset>
       <div className="actions footer-actions"><button type="button" disabled={saving} onClick={() => { if (discard()) { setDraft(undefined); setSelected(undefined); setDirty(false); setError(''); setReload(value => value + 1); } }}>Voltar aos produtos</button>
+        {selected && <button type="button" disabled={saving || dirty} onClick={() => setSupplierProduct(selected)}>Fornecedores habituais</button>}
         <button className="primary" disabled={saving || !editable || !dirty || (!!imported&&!reviewed)}>{saving ? 'Salvando…' : 'Salvar produto'}</button></div>
     </form> : <>
       <div className="section-heading"><p className="hint">{editable ? 'Produtos e parâmetros de estoque da unidade selecionada.' : 'Acesso somente para consulta.'}</p><div className="actions"><button disabled={loading || saving} onClick={() => void generateReport()}>{saving ? 'Gerando relatório…' : 'Relatório de produtos'}</button><button className="primary" disabled={!editable || saving || !context.medidas.length || !context.categorias.length} onClick={() => open()}>Novo produto</button></div></div>

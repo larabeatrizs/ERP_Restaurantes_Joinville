@@ -1,4 +1,5 @@
 import { readJson } from './read-json.ts';
+import { isHabitualSuppliersInput } from '@erp/contracts';
 import { isInventoryCountInput, isInventoryOpeningInput, isInventoryRefreshInput } from '@erp/contracts';
 import { isStockLossReportQuery } from '@erp/contracts';
 import { isStockPeriodChange, isStockPeriodMonth } from '@erp/contracts';
@@ -50,6 +51,7 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   const productEdit = route === 'produtos/disponiveis' ? null : /^produtos\/([^/]+)$/.exec(route);
   const productLink = /^produtos\/([^/]+)\/vinculo$/.exec(route);
   const productStatus = /^produtos\/([^/]+)\/status$/.exec(route);
+  const productSuppliers = /^produtos\/([^/]+)\/fornecedores-habituais$/.exec(route)?.[1];
   const confirmation = /^entradas\/([^/]+)\/(confirmar|aprovar-divergencia)$/.exec(route);
   const lossReview = /^estoque\/perdas\/([^/]+)\/revisao$/.exec(route)?.[1];
   const lossRegistration = route === 'estoque/perdas/registro';
@@ -69,7 +71,7 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   const inventoryIndicator = /^estoque\/inventarios\/([^/]+)\/divergencias$/.exec(route)?.[1];
   const dish = /^pratos\/([^/]+)$/.exec(route)?.[1];
   const dishVersions = /^pratos\/([^/]+)\/versoes$/.exec(route)?.[1];
-  const allow = menuMargin || menuVersion || menuDishes || stockPeriod ? 'GET, PATCH' : productEdit ? 'PATCH, DELETE' : confirmation || productLink || productStatus || importedCompletion || lossReview || lossBatch || dishVersions || menuPublication ? 'POST' : route === 'produtos' || route === 'entradas' || route === 'pratos' || lossRegistration || menu ? 'GET, POST' : 'GET';
+  const allow = menuMargin || menuVersion || menuDishes || stockPeriod || productSuppliers ? 'GET, PATCH' : productEdit ? 'PATCH, DELETE' : confirmation || productLink || productStatus || importedCompletion || lossReview || lossBatch || dishVersions || menuPublication ? 'POST' : route === 'produtos' || route === 'entradas' || route === 'pratos' || lossRegistration || menu ? 'GET, POST' : 'GET';
   const allowed = inventory ? 'GET, POST' : inventoryCount ? 'POST, PATCH' : inventoryApproval ? 'POST' : allow;
   if (!allowed.split(', ').includes(request.method)) return methodDenied(allowed, request.method === 'HEAD');
   const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
@@ -78,6 +80,14 @@ export async function stockController(request: Request, env: StockRuntimeEnv, un
   const session = factory(env, token);
   await session.authenticate();
   const service = new StockService(session.repository);
+  if (productSuppliers) {
+    if (!isStockId(productSuppliers)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
+    if (new URL(request.url).search) invalid();
+    const raw = request.method === 'PATCH' ? await readJson(request) : null;
+    const input = request.method === 'GET' ? null : isHabitualSuppliersInput(raw) ? raw : invalid();
+    if (!session.repository.habitualSuppliers) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Vínculos de fornecedores indisponíveis.');
+    return reply(await session.repository.habitualSuppliers(unit, productSuppliers, input));
+  }
   if (menuMargin) {
     if (!isStockId(menuMargin)) throw new ApiError(400, 'INVALID_ID', 'Identificador inválido.');
     if (new URL(request.url).searchParams.size) throw new ApiError(400, 'INVALID_QUERY', 'Filtros inválidos.');

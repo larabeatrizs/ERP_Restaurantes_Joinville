@@ -434,6 +434,41 @@ test('RF-024 consulta origem e refeições vinculadas ao lote', async ({ page })
   await expect(inverse.getByRole('row').filter({ hasText: 'L-TESTE' })).toContainText('NF-123');
 });
 
+test('RF-003 edita fornecedores habituais preservando vínculo fora do catálogo ativo', async ({ page }) => {
+  await setup(page);
+  let revision = '1';
+  const writes = [];
+  await page.route('**/produtos/*/fornecedores-habituais', route => {
+    if (route.request().method() === 'PATCH') {
+      writes.push(route.request().postDataJSON());
+      if (writes.length === 1) {
+        revision = '2';
+        return route.fulfill({ status: 412, json: {} });
+      }
+      return route.fulfill({ json: { produto_id: productId, revisao: '3', fornecedores: ['13', '99'] } });
+    }
+    return route.fulfill({ json: { produto_id: productId, revisao: revision, fornecedores: ['99'] } });
+  });
+  await navigate(page, 'Produtos');
+  await page.getByRole('button', { name: 'Editar Arroz branco' }).click();
+  await page.getByRole('button', { name: 'Fornecedores habituais', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Fornecedores habituais' });
+  await expect(dialog.getByText('Fornecedor #99 indisponível no catálogo ativo')).toBeVisible();
+  const add = async () => {
+    await dialog.getByRole('combobox', { name: 'Fornecedor ativo' }).selectOption('13');
+    await dialog.getByRole('button', { name: 'Adicionar fornecedor' }).click();
+    await dialog.getByRole('button', { name: 'Salvar fornecedores' }).click();
+  };
+  await add();
+  await expect(dialog.getByRole('alert')).toContainText('O produto foi alterado.');
+  await expect(dialog.getByRole('button', { name: 'Salvar fornecedores' })).toBeDisabled();
+  page.once('dialog', request => request.accept());
+  await dialog.getByRole('button', { name: 'Atualizar consulta' }).click();
+  await add();
+  await expect(dialog.getByRole('status')).toContainText('Fornecedores habituais salvos.');
+  expect(writes).toEqual([{ revisao: '1', fornecedores: ['99', '13'] }, { revisao: '2', fornecedores: ['99', '13'] }]);
+});
+
 test('RF-016 abre inventário por câmara e reenvia a mesma solicitação após falha', async ({ page }) => {
   await setup(page);
   const writes = [];

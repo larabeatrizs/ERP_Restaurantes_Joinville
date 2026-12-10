@@ -146,6 +146,10 @@ function fixture(options: { authError?: Error; repositoryError?: Error } = {}) {
     async pendingLosses(unit) { collect('pendingLosses', unit); return { unidade_id: unit, perdas: [] }; },
     async reviewLoss(unit, id, decision) { collect('reviewLoss', unit, id, decision); return { id, estado: decision }; },
     async context(unit) { collect('context', unit); return context; },
+    async habitualSuppliers(unit, id, input) {
+      collect('habitualSuppliers', unit, id, input);
+      return { produto_id: id, revisao: '2', fornecedores: input?.fornecedores ?? [] };
+    },
     async openInventory(unit, key, input) {
       collect('openInventory', unit, key, input);
       return { inventario_id: product.id };
@@ -626,6 +630,22 @@ test('busca/paginação aceitam somente filtros previstos e não arredondam IDs'
   }
   assert.equal(calls.length, 1);
 });
+test('RF-003/RF-011 consulta e edita fornecedores habituais com revisão textual', async () => {
+  const { app, calls } = fixture();
+  const path = '/produtos/' + product.id + '/fornecedores-habituais';
+  const input = { revisao: '1', fornecedores: ['13', '9007199254740999'] };
+  assert.equal((await app.fetch(new Request(base + path))).status, 401);
+  assert.equal((await app.fetch(request(path + '?unidade=2'))).status, 422);
+  assert.equal((await app.fetch(request(path, 'PATCH', { ...input, fornecedores: ['13', '13'] }))).status, 422);
+  assert.equal((await app.fetch(request(path, 'PATCH', { ...input, revisao: 1 }))).status, 422);
+  assert.equal((await app.fetch(request(path))).status, 200);
+  const response = await app.fetch(request(path, 'PATCH', input));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { produto_id: product.id, revisao: '2', fornecedores: input.fornecedores });
+  assert.deepEqual(calls, [{ name: 'habitualSuppliers', args: ['1', product.id, null] },
+    { name: 'habitualSuppliers', args: ['1', product.id, input] }]);
+});
+
 test('produto criado retorna 201 e revisão ETag; edição encaminha revisão textual', async () => {
   const { app, calls } = fixture();
   const created = await app.fetch(request('/produtos', 'POST', input));
