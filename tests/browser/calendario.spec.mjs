@@ -56,6 +56,7 @@ test('RF-010 exibe a previsão publicada e limpa a consulta ao mudar de unidade'
         necessidade: categoryMargin === '0' ? '25.000000' : '27.062500', categoria_id: '4',
         margem_aplicada: categoryMargin ?? '8.25', pode_editar_margem: true,
         embalagem_compra: { descricao: 'Bandeja de 750 g', quantidade: '0.750000' },
+        primeiro_uso: '2026-11-25', vespera_primeiro_uso: '2026-11-24',
         categoria: '=Alimentos', saldo_atual: '25.000000', estoque_minimo: '10.000000' }] } });
   });
   await page.getByRole('link', { name: 'Cardápios', exact: true }).click();
@@ -85,6 +86,8 @@ test('RF-010 exibe a previsão publicada e limpa a consulta ao mudar de unidade'
   await expect(purchase.getByRole('cell', { name: 'Bandeja de 750 g', exact: true })).toBeVisible();
   await expect(purchase.getByRole('cell', { name: '3', exact: true })).toBeVisible();
   await expect(purchase.getByRole('cell', { name: '2,25', exact: true })).toBeVisible();
+  await expect(purchase.getByRole('cell', { name: '25/11/2026', exact: true })).toBeVisible();
+  await expect(purchase.getByRole('cell', { name: '24/11/2026', exact: true })).toBeVisible();
   await purchase.getByRole('button', { name: 'Fechar relatório' }).click();
   const summaryDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exportar previsão em CSV' }).click();
